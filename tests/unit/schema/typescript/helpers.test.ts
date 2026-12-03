@@ -230,6 +230,79 @@ describe("TypeScript schema helpers", () => {
     });
   });
 
+  it("derives a parameter example that the parameter's schema accepts", () => {
+    const uuid = "123e4567-e89b-12d3-a456-426614174000";
+
+    // A known string format wins over the name-based guess.
+    expect(getExampleForParam("organizationId", { type: "string", format: "uuid" })).toBe(uuid);
+    expect(getExampleForParam("from", { type: "string", format: "date" })).toBe("2023-01-01");
+    expect(getExampleForParam("since", { type: "string", format: "date-time" })).toBe(
+      "2023-01-01T00:00:00Z",
+    );
+    expect(getExampleForParam("contact", { type: "string", format: "email" })).toBe(
+      "user@example.com",
+    );
+    expect(getExampleForParam("redirect", { type: "string", format: "uri" })).toBe(
+      "https://example.com",
+    );
+    // A format the generator cannot check, or an encoded string, gets no example.
+    expect(getExampleForParam("token", { type: "string", format: "jwt" })).toBeUndefined();
+    expect(getExampleForParam("data", { type: "string", contentEncoding: "base64" })).toBe(
+      undefined,
+    );
+
+    // Length and pattern constraints reject a guess instead of documenting it.
+    expect(getExampleForParam("q", { type: "string", minLength: 10 })).toBeUndefined();
+    expect(getExampleForParam("code", { type: "string", maxLength: 3 })).toBeUndefined();
+    expect(getExampleForParam("code", { type: "string", pattern: "^[A-Z]{3}$" })).toBeUndefined();
+    expect(getExampleForParam("ref", { type: "string", pattern: "^[a-z]+$" })).toBe("example");
+    expect(getExampleForParam("ref", { type: "string", pattern: "(" })).toBeUndefined();
+
+    // Numbers stay inside their bounds and are integers when the type says so.
+    expect(getExampleForParam("limit", { type: "integer", minimum: 5, maximum: 100 })).toBe(5);
+    expect(getExampleForParam("userId", { type: "integer", maximum: 50 })).toBe(1);
+    expect(getExampleForParam("offset", { type: "integer", minimum: 0, maximum: 0 })).toBe(0);
+    expect(getExampleForParam("ratio", { type: "number", exclusiveMinimum: 1 })).toBe(2);
+    expect(
+      getExampleForParam("ratio", { type: "number", minimum: 1, exclusiveMinimum: true }),
+    ).toBe(2);
+    expect(getExampleForParam("step", { type: "integer", multipleOf: 5 })).toBe(5);
+    expect(getExampleForParam("count", { type: "integer", minimum: 0.5, maximum: 0.9 })).toBe(
+      undefined,
+    );
+
+    // Arrays and nullable or composed schemas use their member schema.
+    expect(
+      getExampleForParam("ids", { type: "array", items: { type: "string", format: "uuid" } }),
+    ).toEqual([uuid]);
+    expect(
+      getExampleForParam("ids", { type: "array", items: { type: "string" }, minItems: 2 }),
+    ).toBe(undefined);
+    expect(
+      getExampleForParam("status", {
+        anyOf: [{ type: "string", enum: ["open"] }, { type: "null" }],
+      }),
+    ).toBe("open");
+    expect(getExampleForParam("status", { type: ["string", "null"], enum: [null, "open"] })).toBe(
+      "open",
+    );
+    expect(getExampleForParam("value", { oneOf: [{ type: "string" }, { type: "number" }] })).toBe(
+      undefined,
+    );
+    expect(getExampleForParam("filter", { type: "object", properties: {} })).toBeUndefined();
+    expect(getExampleForParam("filter", { properties: {} })).toBeUndefined();
+    expect(getExampleForParam("version", { const: 2 })).toBe(2);
+
+    // A $ref resolves through the resolver, and gives no example without one.
+    const ref = { $ref: "#/components/schemas/idSchema" };
+    expect(getExampleForParam("id", ref)).toBeUndefined();
+    expect(
+      getExampleForParam("id", ref, (target) =>
+        target === ref.$ref ? { type: "string", format: "uuid" } : undefined,
+      ),
+    ).toBe(uuid);
+  });
+
   it("detects dates, examples, content types, and form-data conversion", () => {
     expect(isDateString(t.stringLiteral("2026-03-27T10:00:00Z"))).toBe(true);
     expect(isDateObject(t.newExpression(t.identifier("Date"), []))).toBe(true);
@@ -244,7 +317,8 @@ describe("TypeScript schema helpers", () => {
     expect(getExampleForParam("enabled", "boolean")).toBe(true);
     expect(getExampleForParam("date")).toBe("2023-01-01");
     expect(getExampleForParam("role")).toBe("admin");
-    expect(getExampleForParam("custom", "other")).toBe("example");
+    // A type the generator cannot produce a value for gets no example.
+    expect(getExampleForParam("custom", "other")).toBeUndefined();
 
     // A synthesized example must be a member of the schema's own enum.
     expect(getExampleForParam("status", { type: "string", enum: ["active", "archived"] })).toBe(
@@ -266,9 +340,10 @@ describe("TypeScript schema helpers", () => {
     expect(getExampleForParam("username")).toBe("johndoe");
     expect(getExampleForParam("email")).toBe("user@example.com");
     expect(getExampleForParam("name")).toBe("name");
-    expect(getExampleForParam("page")).toBe(1);
+    // The default schema is a string, so the page guess is a string too.
+    expect(getExampleForParam("page")).toBe("1");
     expect(getExampleForParam("custom", { type: [] })).toBe("example");
-    expect(getExampleForParam("custom", { type: ["null"] })).toBe("example");
+    expect(getExampleForParam("custom", { type: ["null"] })).toBeUndefined();
     expect(getExampleForParam("custom", { type: ["number", "null"] })).toBe(1);
     expect(createFormDataSchema({ type: "object", properties: {} })).toEqual({
       type: "object",

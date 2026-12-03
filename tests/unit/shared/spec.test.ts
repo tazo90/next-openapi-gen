@@ -44,11 +44,86 @@ describe("spec", () => {
     });
 
     expect(spec.paths["/users/{id}/{slug}/{category}"].get.parameters).toEqual([
-      { name: "id", in: "path", example: 123 },
-      { name: "slug", in: "path", example: "example-slug" },
+      { name: "id", in: "path", example: "123" },
+      { name: "slug", in: "path", example: "slug" },
       { name: "category", in: "path", example: "example" },
       { name: "preset", in: "path", example: "keep-me" },
       { name: "ignored", in: "query" },
+    ]);
+  });
+
+  it("derives a parameter example from the component schema its $ref points to", () => {
+    const spec = cleanSpec({
+      paths: {
+        "/organizations/{organizationId}/invoices": {
+          get: {
+            parameters: [
+              {
+                name: "organizationId",
+                in: "path",
+                schema: { $ref: "#/components/schemas/organizationIdSchema" },
+              },
+              {
+                name: "status",
+                in: "query",
+                schema: { allOf: [{ $ref: "#/components/schemas/invoiceStatusSchema" }] },
+              },
+              {
+                name: "since",
+                in: "query",
+                schema: {
+                  anyOf: [{ $ref: "#/components/schemas/isoDateSchema" }, { type: "null" }],
+                },
+              },
+              {
+                name: "token",
+                in: "query",
+                schema: { $ref: "#/components/schemas/missingSchema" },
+              },
+              { name: "search", in: "query", schema: { type: "string" } },
+            ],
+          },
+        },
+      },
+      components: {
+        schemas: {
+          organizationIdSchema: { type: "string", format: "uuid" },
+          invoiceStatusSchema: { type: "string", enum: ["draft", "sent"] },
+          isoDateSchema: { type: "string", format: "date" },
+        },
+      },
+    });
+
+    expect(
+      spec.paths["/organizations/{organizationId}/invoices"].get.parameters.map(
+        (parameter: { name: string; example?: unknown }) => [parameter.name, parameter.example],
+      ),
+    ).toEqual([
+      ["organizationId", "123e4567-e89b-12d3-a456-426614174000"],
+      ["status", "draft"],
+      ["since", "2023-01-01"],
+      // A $ref that does not resolve gives no example the schema is known to accept.
+      ["token", undefined],
+      // Only path parameters and $ref schemas are filled in here.
+      ["search", undefined],
+    ]);
+  });
+
+  it("gives a path parameter no example when its schema rejects every guess", () => {
+    const spec = cleanSpec({
+      paths: {
+        "/items/{itemId}": {
+          get: {
+            parameters: [
+              { name: "itemId", in: "path", schema: { type: "string", pattern: "^itm_[a-z]+$" } },
+            ],
+          },
+        },
+      },
+    });
+
+    expect(spec.paths["/items/{itemId}"].get.parameters).toEqual([
+      { name: "itemId", in: "path", schema: { type: "string", pattern: "^itm_[a-z]+$" } },
     ]);
   });
 

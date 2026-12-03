@@ -2,6 +2,7 @@ import * as t from "@babel/types";
 
 import type {
   ContentType,
+  JsonValue,
   OpenAPIDefinition,
   OpenApiMediaTypeDefinition,
   OpenApiSchemaLike,
@@ -233,28 +234,157 @@ export function getPropertyOptions(node: any, contentType: ContentType): Propert
   return options;
 }
 
+const UUID_EXAMPLE = "123e4567-e89b-12d3-a456-426614174000";
+
+// A string with a format gets an example only when the format is listed here,
+// because any other value might be rejected by a format the generator cannot check.
+const STRING_FORMAT_EXAMPLES: Record<string, string> = {
+  date: "2023-01-01",
+  "date-time": "2023-01-01T00:00:00Z",
+  email: "user@example.com",
+  hostname: "example.com",
+  ipv4: "192.0.2.1",
+  ipv6: "2001:db8::1",
+  time: "12:00:00",
+  uri: "https://example.com",
+  url: "https://example.com",
+  uuid: UUID_EXAMPLE,
+};
+
+const MAX_EXAMPLE_DEPTH = 10;
+
+/** Looks up the schema a `$ref` points to, or returns `undefined` when it is unknown. */
+export type SchemaRefResolver = (ref: string) => OpenApiSchemaLike | undefined;
+
+/**
+ * Derives an example for a parameter from its schema and name. The example always
+ * satisfies the schema: it comes from the schema's `const` or `enum`, from a known
+ * string `format`, or from a name-based guess that is checked against the type,
+ * length, pattern and numeric bounds. When no such value can be derived, for
+ * example for an unknown format or a `$ref` that cannot be resolved, the result is
+ * `undefined` and the parameter should get no example.
+ */
 export function getExampleForParam(
   paramName: string,
   typeOrSchema: string | OpenApiSchemaLike = "string",
-): any {
+  resolveRef?: SchemaRefResolver,
+): JsonValue | undefined {
   const schema: OpenApiSchemaLike =
     typeof typeOrSchema === "string" ? { type: typeOrSchema } : typeOrSchema;
-  const type = getPrimaryType(schema.type);
-  const format = typeof schema.format === "string" ? schema.format : undefined;
 
-  // A synthesized example has to satisfy the schema it documents. When the schema
-  // enumerates its allowed values, every name-based guess below is invalid by
-  // construction, so the first member is the only safe choice.
-  if (schema.enum && schema.enum.length > 0) {
-    return schema.enum[0];
+  return createSchemaExample(paramName, schema, resolveRef, 0);
+}
+
+function createSchemaExample(
+  paramName: string,
+  schema: OpenApiSchemaLike,
+  resolveRef: SchemaRefResolver | undefined,
+  depth: number,
+): JsonValue | undefined {
+  if (depth > MAX_EXAMPLE_DEPTH || schema.not !== undefined) {
+    return undefined;
   }
 
-  if (format === "uuid" || paramName.toLowerCase().includes("uuid")) {
-    return "123e4567-e89b-12d3-a456-426614174000";
+  if (typeof schema.$ref === "string") {
+    const target = resolveRef?.(schema.$ref);
+    return target ? createSchemaExample(paramName, target, resolveRef, depth + 1) : undefined;
   }
 
-  if (paramName === "id" || paramName.endsWith("Id") || paramName.endsWith("_id")) {
-    return type === "string" ? "123" : 123;
+  if (schema.const !== undefined) {
+    return schema.const;
+  }
+
+  // When the schema enumerates its allowed values, every name-based guess below is
+  // invalid by construction, so the first member is the only safe choice.
+  const enumValue = schema.enum?.find((value) => value !== null);
+  if (enumValue !== undefined) {
+    return enumValue;
+  }
+
+  const composition = getCompositionBranches(schema);
+  if (composition) {
+    return createCompositionExample(paramName, composition, resolveRef, depth);
+  }
+
+  const type = getSchemaType(schema);
+
+  switch (type) {
+    case "string":
+      return createStringExample(paramName, schema);
+    case "integer":
+    case "number":
+      return createNumberExample(paramName, schema, type);
+    case "boolean":
+      return true;
+    case "array":
+      return createArrayExample(paramName, schema, resolveRef, depth);
+    default:
+      return undefined;
+  }
+}
+
+function getCompositionBranches(
+  schema: OpenApiSchemaLike,
+): { kind: "allOf" | "anyOf" | "oneOf"; branches: OpenApiSchemaLike[] } | undefined {
+  for (const kind of ["allOf", "anyOf", "oneOf"] as const) {
+    const branches = schema[kind];
+    if (Array.isArray(branches)) {
+      return { kind, branches: branches.filter((branch) => !isNullSchema(branch)) };
+    }
+  }
+
+  return undefined;
+}
+
+function createCompositionExample(
+  paramName: string,
+  { kind, branches }: { kind: "allOf" | "anyOf" | "oneOf"; branches: OpenApiSchemaLike[] },
+  resolveRef: SchemaRefResolver | undefined,
+  depth: number,
+): JsonValue | undefined {
+  if (branches.length === 1) {
+    return createSchemaExample(paramName, branches[0]!, resolveRef, depth + 1);
+  }
+
+  // A value that matches any branch matches `anyOf`. `allOf` and `oneOf` would need
+  // the value checked against every branch, so they get no example.
+  if (kind !== "anyOf") {
+    return undefined;
+  }
+
+  for (const branch of branches) {
+    const example = createSchemaExample(paramName, branch, resolveRef, depth + 1);
+    if (example !== undefined) {
+      return example;
+    }
+  }
+
+  return undefined;
+}
+
+function isNullSchema(schema: OpenApiSchemaLike): boolean {
+  if (schema.type === "null") {
+    return true;
+  }
+
+  return (
+    Array.isArray(schema.enum) &&
+    schema.enum.length > 0 &&
+    schema.enum.every((value) => value === null)
+  );
+}
+
+function isIdName(paramName: string): boolean {
+  return paramName === "id" || paramName.endsWith("Id") || paramName.endsWith("_id");
+}
+
+function guessStringByName(paramName: string): string {
+  if (paramName.toLowerCase().includes("uuid")) {
+    return UUID_EXAMPLE;
+  }
+
+  if (isIdName(paramName)) {
+    return "123";
   }
 
   switch (paramName.toLowerCase()) {
@@ -269,15 +399,147 @@ export function getExampleForParam(
     case "date":
       return "2023-01-01";
     case "page":
-      return 1;
+      return "1";
     case "role":
       return "admin";
     default:
-      if (type === "string") return "example";
-      if (type === "number" || type === "integer") return 1;
-      if (type === "boolean") return true;
       return "example";
   }
+}
+
+function createStringExample(paramName: string, schema: OpenApiSchemaLike): string | undefined {
+  // An encoded string such as base64 rejects the plain-text guesses below.
+  if (schema.contentEncoding !== undefined) {
+    return undefined;
+  }
+
+  const candidate =
+    typeof schema.format === "string"
+      ? STRING_FORMAT_EXAMPLES[schema.format]
+      : guessStringByName(paramName);
+
+  return candidate !== undefined && stringFitsSchema(candidate, schema) ? candidate : undefined;
+}
+
+function stringFitsSchema(value: string, schema: OpenApiSchemaLike): boolean {
+  // Every candidate is ASCII, so its UTF-16 length equals the code point count
+  // that `minLength` and `maxLength` measure.
+  const { length } = value;
+  if (typeof schema.minLength === "number" && length < schema.minLength) {
+    return false;
+  }
+  if (typeof schema.maxLength === "number" && length > schema.maxLength) {
+    return false;
+  }
+  if (typeof schema.pattern !== "string") {
+    return true;
+  }
+
+  const pattern = compilePattern(schema.pattern);
+  return pattern !== undefined && pattern.test(value);
+}
+
+function compilePattern(source: string): RegExp | undefined {
+  for (const flags of ["u", ""]) {
+    try {
+      return new RegExp(source, flags);
+    } catch {
+      // Try the next flag set; a pattern that compiles under neither is unusable.
+    }
+  }
+
+  return undefined;
+}
+
+function createNumberExample(
+  paramName: string,
+  schema: OpenApiSchemaLike,
+  type: "integer" | "number",
+): number | undefined {
+  const exclusiveMinimum =
+    typeof schema.exclusiveMinimum === "number"
+      ? schema.exclusiveMinimum
+      : schema.exclusiveMinimum === true
+        ? schema.minimum
+        : undefined;
+  const multipleOf = typeof schema.multipleOf === "number" ? schema.multipleOf : undefined;
+  const candidates = [
+    isIdName(paramName) ? 123 : 1,
+    1,
+    schema.minimum,
+    exclusiveMinimum === undefined ? undefined : Math.floor(exclusiveMinimum) + 1,
+    multipleOf,
+    schema.maximum,
+    0,
+  ];
+
+  return candidates.find(
+    (candidate): candidate is number =>
+      candidate !== undefined && numberFitsSchema(candidate, schema, type),
+  );
+}
+
+function numberFitsSchema(
+  value: number,
+  schema: OpenApiSchemaLike,
+  type: "integer" | "number",
+): boolean {
+  if (type === "integer" && !Number.isInteger(value)) {
+    return false;
+  }
+
+  const exclusiveMinimum = schema.exclusiveMinimum === true;
+  const exclusiveMaximum = schema.exclusiveMaximum === true;
+  if (typeof schema.minimum === "number") {
+    if (exclusiveMinimum ? value <= schema.minimum : value < schema.minimum) {
+      return false;
+    }
+  }
+  if (typeof schema.maximum === "number") {
+    if (exclusiveMaximum ? value >= schema.maximum : value > schema.maximum) {
+      return false;
+    }
+  }
+  if (typeof schema.exclusiveMinimum === "number" && value <= schema.exclusiveMinimum) {
+    return false;
+  }
+  if (typeof schema.exclusiveMaximum === "number" && value >= schema.exclusiveMaximum) {
+    return false;
+  }
+  if (typeof schema.multipleOf === "number" && schema.multipleOf > 0) {
+    return Number.isInteger(value / schema.multipleOf);
+  }
+
+  return true;
+}
+
+function createArrayExample(
+  paramName: string,
+  schema: OpenApiSchemaLike,
+  resolveRef: SchemaRefResolver | undefined,
+  depth: number,
+): JsonValue[] | undefined {
+  if ((schema.minItems ?? 0) > 1 || (schema.maxItems ?? 1) < 1 || schema.items === false) {
+    return undefined;
+  }
+
+  const itemSchema = typeof schema.items === "object" ? schema.items : {};
+  const item = createSchemaExample(paramName, itemSchema, resolveRef, depth + 1);
+
+  return item === undefined ? undefined : [item];
+}
+
+function getSchemaType(schema: OpenApiSchemaLike): string {
+  if (schema.type === undefined) {
+    if (schema.properties !== undefined || schema.additionalProperties !== undefined) {
+      return "object";
+    }
+    if (schema.items !== undefined || schema.prefixItems !== undefined) {
+      return "array";
+    }
+  }
+
+  return getPrimaryType(schema.type);
 }
 
 function getPrimaryType(type: OpenApiSchemaLike["type"]): string {
