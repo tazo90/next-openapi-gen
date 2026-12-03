@@ -133,6 +133,10 @@ function referencesComponent(schema: OpenApiSchemaLike | undefined): boolean {
     return true;
   }
 
+  if (typeof schema.items === "object" && referencesComponent(schema.items)) {
+    return true;
+  }
+
   return [schema.allOf, schema.anyOf, schema.oneOf].some(
     (branches) => Array.isArray(branches) && branches.some(referencesComponent),
   );

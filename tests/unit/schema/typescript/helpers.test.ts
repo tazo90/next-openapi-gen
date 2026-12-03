@@ -257,6 +257,9 @@ describe("TypeScript schema helpers", () => {
     expect(getExampleForParam("code", { type: "string", pattern: "^[A-Z]{3}$" })).toBeUndefined();
     expect(getExampleForParam("ref", { type: "string", pattern: "^[a-z]+$" })).toBe("example");
     expect(getExampleForParam("ref", { type: "string", pattern: "(" })).toBeUndefined();
+    // A numeric string, such as a query value parsed from z.string().regex(/^\d+$/), gets "1"
+    // when the name-based guess does not fit.
+    expect(getExampleForParam("limit", { type: "string", pattern: "^\\d+$" })).toBe("1");
 
     // Numbers stay inside their bounds and are integers when the type says so.
     expect(getExampleForParam("limit", { type: "integer", minimum: 5, maximum: 100 })).toBe(5);

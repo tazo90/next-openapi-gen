@@ -413,12 +413,19 @@ function createStringExample(paramName: string, schema: OpenApiSchemaLike): stri
     return undefined;
   }
 
-  const candidate =
-    typeof schema.format === "string"
-      ? STRING_FORMAT_EXAMPLES[schema.format]
-      : guessStringByName(paramName);
+  if (typeof schema.format === "string") {
+    const candidate = STRING_FORMAT_EXAMPLES[schema.format];
+    return candidate !== undefined && stringFitsSchema(candidate, schema) ? candidate : undefined;
+  }
 
-  return candidate !== undefined && stringFitsSchema(candidate, schema) ? candidate : undefined;
+  // A pattern often restricts the value to digits, as for a numeric query value parsed from a
+  // string, so "1" is tried when the name-based guess does not match it.
+  const candidates =
+    typeof schema.pattern === "string"
+      ? [guessStringByName(paramName), "1"]
+      : [guessStringByName(paramName)];
+
+  return candidates.find((candidate) => stringFitsSchema(candidate, schema));
 }
 
 function stringFitsSchema(value: string, schema: OpenApiSchemaLike): boolean {

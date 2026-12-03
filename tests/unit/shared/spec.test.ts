@@ -80,6 +80,15 @@ describe("spec", () => {
                 in: "query",
                 schema: { $ref: "#/components/schemas/missingSchema" },
               },
+              {
+                name: "statuses",
+                in: "query",
+                schema: {
+                  type: "array",
+                  items: { $ref: "#/components/schemas/invoiceStatusSchema" },
+                  maxItems: 2,
+                },
+              },
               { name: "search", in: "query", schema: { type: "string" } },
             ],
           },
@@ -104,7 +113,8 @@ describe("spec", () => {
       ["since", "2023-01-01"],
       // A $ref that does not resolve gives no example the schema is known to accept.
       ["token", undefined],
-      // Only path parameters and $ref schemas are filled in here.
+      ["statuses", ["draft"]],
+      // Only path parameters and schemas that reference a component are filled in here.
       ["search", undefined],
     ]);
   });
