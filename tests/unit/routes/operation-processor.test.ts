@@ -320,16 +320,17 @@ describe("OperationProcessor", () => {
     );
 
     // Path parameters follow the path template: organizationId keeps its schema, and
-    // bankAccountId, which the schema does not declare, gets the default string schema.
-    // companyBankAccountId is not in the path, so it is not emitted.
+    // bankAccountId, which the schema does not declare, gets the default string schema
+    // after the schema's parameters. companyBankAccountId is not in the path, so it is
+    // not emitted.
     expect(
       result.definition.parameters?.map((parameter) =>
         "in" in parameter ? [parameter.in, parameter.name, parameter.schema] : parameter,
       ),
     ).toEqual([
       ["path", "organizationId", { type: "string", format: "uuid" }],
-      ["path", "bankAccountId", { type: "string" }],
       ["query", "include", { type: "string" }],
+      ["path", "bankAccountId", { type: "string" }],
     ]);
     expect(diagnostics.getAll()).toEqual([
       expect.objectContaining({
@@ -350,7 +351,7 @@ describe("OperationProcessor", () => {
     );
   });
 
-  it("orders path parameters by the route path and reports nothing when they match", () => {
+  it("keeps the schema's parameter order and reports nothing when the path parameters match", () => {
     const schemaProcessor = {
       getSchemaContent: vi.fn<MockFn>(() => ({
         params: undefined,
@@ -384,7 +385,7 @@ describe("OperationProcessor", () => {
 
     expect(
       result.definition.parameters?.map((parameter) => ("name" in parameter ? parameter.name : "")),
-    ).toEqual(["organizationId", "itemId"]);
+    ).toEqual(["itemId", "organizationId"]);
     expect(diagnostics.getAll()).toEqual([]);
     expect(schemaProcessor.createDefaultPathParamsSchema).not.toHaveBeenCalled();
   });

@@ -364,8 +364,9 @@ export class OperationProcessor {
    * Path parameters come from the route path: a path parameter is only valid when its
    * name matches a `{segment}` of the path. Each segment takes its schema from the
    * matching property of the path params schema, and gets the default string schema when
-   * there is none. A schema property with no matching segment is dropped. Both kinds of
-   * mismatch are reported, because they usually mean the schema and the route disagree.
+   * there is none. A schema property with no matching segment is dropped. The schema's
+   * order is kept and missing segments follow it. Both kinds of mismatch are reported,
+   * because they usually mean the schema and the route disagree.
    */
   private alignPathParamsWithRoute(
     params: OpenApiParameter[],
@@ -384,7 +385,6 @@ export class OperationProcessor {
     const schemaPathParams = new Map(
       params.filter((param) => param.in === "path").map((param) => [param.name, param] as const),
     );
-    const otherParams = params.filter((param) => param.in !== "path");
     const unmatchedProperties = [...schemaPathParams.keys()].filter(
       (name) => !pathParamNames.includes(name),
     );
@@ -408,12 +408,14 @@ export class OperationProcessor {
       ).map((param) => [param.name, param] as const),
     );
 
+    // Keep the schema's order, which client generators often use for arguments, and
+    // add the segments the schema does not declare after it.
     return [
-      ...pathParamNames.flatMap((name) => {
-        const param = schemaPathParams.get(name) ?? defaultParams.get(name);
+      ...params.filter((param) => param.in !== "path" || pathParamNames.includes(param.name)),
+      ...missingProperties.flatMap((name) => {
+        const param = defaultParams.get(name);
         return param ? [param] : [];
       }),
-      ...otherParams,
     ];
   }
 
