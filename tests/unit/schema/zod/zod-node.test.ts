@@ -30,6 +30,7 @@ function host(overrides: Partial<ZodNodeHost> = {}): ZodNodeHost {
     processZodPrimitive: () => ({ type: "string" }),
     processZodTuple: () => ({ type: "array" }),
     processZodUnion: () => ({ type: "object" }),
+    referenceSchemaByName: (name) => ({ $ref: `#/components/schemas/${name}` }),
     resolveImportPath: () => null,
     runtimeExporter: { exportSchema: () => null },
     shouldUseRuntimeExport: () => false,
