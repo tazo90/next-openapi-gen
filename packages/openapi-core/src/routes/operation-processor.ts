@@ -3,6 +3,7 @@ import { measurePerformance } from "../core/performance.js";
 import type { DiagnosticsCollector } from "../diagnostics/collector.js";
 import { createMultipartEncoding } from "../schema/typescript/helpers.js";
 import type { SchemaProcessor } from "../schema/typescript/schema-processor.js";
+import { logger } from "../shared/logger.js";
 import {
   applyAuthPresets,
   isPublicSecurity,
@@ -13,7 +14,12 @@ import {
   deepMerge,
   DEFAULT_AUTH_PRESET_REPLACEMENTS,
 } from "../shared/spec.js";
-import { capitalize, getOperationId, resolveAnnotationTypeName } from "../shared/strings.js";
+import {
+  capitalize,
+  extractPathParameters,
+  getOperationId,
+  resolveAnnotationTypeName,
+} from "../shared/strings.js";
 import type {
   DataTypes,
   OpenApiOperation,
@@ -226,13 +232,27 @@ export class OperationProcessor {
           "createRequestParamsMs",
           () => this.schemaProcessor.createRequestParamsSchema(resolvedPathParams, true),
         );
-        parameters.push(...moreParams);
+        parameters.push(
+          ...this.alignPathParamsWithRoute(moreParams, {
+            pathParamNames,
+            pathParamsType,
+            routePath,
+            filePath,
+          }),
+        );
       }
     } else if (pathParams) {
       const moreParams = measurePerformance(this.performanceProfile, "createRequestParamsMs", () =>
         this.schemaProcessor.createRequestParamsSchema(pathParams, true),
       );
-      parameters.push(...moreParams);
+      parameters.push(
+        ...this.alignPathParamsWithRoute(moreParams, {
+          pathParamNames: extractPathParameters(routePath),
+          pathParamsType,
+          routePath,
+          filePath,
+        }),
+      );
     }
 
     if (dataTypes.querystringType) {
@@ -338,6 +358,105 @@ export class OperationProcessor {
       `${rootPath}ParamsSchema`,
       `${rootPath}QueryParamsSchema`,
     ]);
+  }
+
+  /**
+   * Path parameters come from the route path: a path parameter is only valid when its
+   * name matches a `{segment}` of the path. Each segment takes its schema from the
+   * matching property of the path params schema, and gets the default string schema when
+   * there is none. A schema property with no matching segment is dropped. Both kinds of
+   * mismatch are reported, because they usually mean the schema and the route disagree.
+   */
+  private alignPathParamsWithRoute(
+    params: OpenApiParameter[],
+    {
+      pathParamNames,
+      pathParamsType,
+      routePath,
+      filePath,
+    }: {
+      pathParamNames: string[];
+      pathParamsType: string | undefined;
+      routePath: string;
+      filePath: string | undefined;
+    },
+  ): OpenApiParameter[] {
+    const schemaPathParams = new Map(
+      params.filter((param) => param.in === "path").map((param) => [param.name, param] as const),
+    );
+    const otherParams = params.filter((param) => param.in !== "path");
+    const unmatchedProperties = [...schemaPathParams.keys()].filter(
+      (name) => !pathParamNames.includes(name),
+    );
+    const missingProperties = pathParamNames.filter((name) => !schemaPathParams.has(name));
+
+    if (unmatchedProperties.length > 0 || missingProperties.length > 0) {
+      this.addPathParamsMismatchDiagnostic({
+        pathParamNames,
+        pathParamsType,
+        routePath,
+        filePath,
+        unmatchedProperties,
+        missingProperties,
+      });
+    }
+
+    const defaultParams = new Map(
+      (missingProperties.length > 0
+        ? this.schemaProcessor.createDefaultPathParamsSchema(missingProperties)
+        : []
+      ).map((param) => [param.name, param] as const),
+    );
+
+    return [
+      ...pathParamNames.flatMap((name) => {
+        const param = schemaPathParams.get(name) ?? defaultParams.get(name);
+        return param ? [param] : [];
+      }),
+      ...otherParams,
+    ];
+  }
+
+  private addPathParamsMismatchDiagnostic({
+    pathParamNames,
+    pathParamsType,
+    routePath,
+    filePath,
+    unmatchedProperties,
+    missingProperties,
+  }: {
+    pathParamNames: string[];
+    pathParamsType: string | undefined;
+    routePath: string;
+    filePath: string | undefined;
+    unmatchedProperties: string[];
+    missingProperties: string[];
+  }): void {
+    const schemaLabel = pathParamsType ? `"${pathParamsType}"` : "the path params schema";
+    const problems = [
+      ...unmatchedProperties.map(
+        (name) => `${schemaLabel} declares "${name}", which is not a segment of the path`,
+      ),
+      ...missingProperties.map(
+        (name) => `path segment "{${name}}" has no matching property in ${schemaLabel}`,
+      ),
+    ];
+    this.diagnostics?.add({
+      code: "path-params-mismatch",
+      severity: "warning",
+      message: `Route ${routePath} has path parameters that do not match its schema: ${problems.join("; ")}.`,
+      filePath,
+      routePath,
+      metadata: {
+        pathParams: pathParamNames,
+        schemaName: pathParamsType,
+        unmatchedProperties,
+        missingProperties,
+        suggestedFix:
+          "Rename the schema properties to match the dynamic segments of the route path, or rename the route segments.",
+      },
+    });
+    logger.debug(`Route ${routePath}: ${problems.join("; ")}.`);
   }
 
   private findPathParamsObjectCandidate(
