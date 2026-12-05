@@ -2,8 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import { checkerTypeToOpenApiSchema } from "@workspace/openapi-core/shared/classic-typescript-schema.js";
 
+type CheckerArgs = Parameters<typeof checkerTypeToOpenApiSchema>;
+
+// The fakes below implement only the checker members the converter reads.
 const convert = (type: unknown, checker: unknown, stack: Set<string>, ts: unknown) =>
-  checkerTypeToOpenApiSchema(type as never, checker as never, ts as never, stack);
+  checkerTypeToOpenApiSchema(
+    type as CheckerArgs[0],
+    checker as CheckerArgs[1],
+    ts as CheckerArgs[2],
+    stack,
+  );
 
 const ts = {
   TypeFlags: {
