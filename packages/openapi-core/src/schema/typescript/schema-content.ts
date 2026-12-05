@@ -113,14 +113,14 @@ export function createRequestParamsSchema(
         param.explode = true;
       }
 
-      if (typeof value.example !== "undefined") {
+      // `example` and `examples` are mutually exclusive on a Parameter Object, so
+      // authored `examples` win over a single or synthesized `example`.
+      if (value.examples && typeof value.examples === "object" && !Array.isArray(value.examples)) {
+        param.examples = structuredClone(value.examples) as ParamSchema["examples"];
+      } else if (typeof value.example !== "undefined") {
         param.example = value.example;
       } else if (param.schema) {
         param.example = getExampleForParam(name, param.schema);
-      }
-
-      if (value.examples && typeof value.examples === "object" && !Array.isArray(value.examples)) {
-        param.examples = structuredClone(value.examples) as ParamSchema["examples"];
       }
 
       queryParams.push(param);
@@ -297,20 +297,21 @@ export function getSchemaContent(
     context.findSchemaDefinition(baseResponseType, "response");
   }
 
-  let params = paramsType ? context.openapiDefinitions[paramsType] || {} : {};
-  const seenParamRefs = new Set<string>();
-  while (params.$ref && !params.properties && !seenParamRefs.has(params.$ref)) {
-    seenParamRefs.add(params.$ref);
-    const refName = params.$ref.replace("#/components/schemas/", "");
-    if (!context.openapiDefinitions[refName]) {
-      context.findSchemaDefinition(refName, "params");
-    }
-    params = context.openapiDefinitions[refName] || {};
-  }
-  const querystring = baseQuerystringType
-    ? context.openapiDefinitions[baseQuerystringType] || {}
-    : {};
-  let pathParams = pathParamsType ? context.openapiDefinitions[pathParamsType] || {} : {};
+  const params = resolveParameterObject(
+    paramsType ? context.openapiDefinitions[paramsType] || {} : {},
+    "params",
+    context,
+  );
+  const querystring = resolveParameterObject(
+    baseQuerystringType ? context.openapiDefinitions[baseQuerystringType] || {} : {},
+    "params",
+    context,
+  );
+  let pathParams = resolveParameterObject(
+    pathParamsType ? context.openapiDefinitions[pathParamsType] || {} : {},
+    "pathParams",
+    context,
+  );
   const body = baseBodyType ? context.openapiDefinitions[baseBodyType] || {} : {};
   const responses = baseResponseType ? context.openapiDefinitions[baseResponseType] || {} : {};
 
@@ -319,7 +320,11 @@ export function getSchemaContent(
     (!pathParams.properties || Object.keys(pathParams.properties).length === 0)
   ) {
     context.findSchemaDefinition(pathParamsType, "pathParams");
-    pathParams = context.openapiDefinitions[pathParamsType] || pathParams;
+    pathParams = resolveParameterObject(
+      context.openapiDefinitions[pathParamsType] || pathParams,
+      "pathParams",
+      context,
+    );
   }
 
   return {
@@ -330,4 +335,57 @@ export function getSchemaContent(
     body,
     responses,
   };
+}
+
+const SCHEMA_REF_PREFIX = "#/components/schemas/";
+
+/**
+ * Resolves the object schema that parameters are read from. Follows `$ref`
+ * aliases (`const AliasParams = BaseParams`) and merges the object members of an
+ * `allOf` (`z.intersection(A, B)`, `A.and(B)`) so every property becomes a
+ * parameter. Branches that are not objects contribute nothing.
+ */
+function resolveParameterObject(
+  schema: OpenAPIDefinition,
+  contentType: string,
+  context: Pick<GetSchemaContentContext, "openapiDefinitions" | "findSchemaDefinition">,
+  seenRefs: Set<string> = new Set(),
+): OpenAPIDefinition {
+  let resolved = schema;
+  while (
+    typeof resolved.$ref === "string" &&
+    resolved.$ref.startsWith(SCHEMA_REF_PREFIX) &&
+    !resolved.properties &&
+    !seenRefs.has(resolved.$ref)
+  ) {
+    seenRefs.add(resolved.$ref);
+    const refName = resolved.$ref.slice(SCHEMA_REF_PREFIX.length);
+    if (!context.openapiDefinitions[refName]) {
+      context.findSchemaDefinition(refName, contentType);
+    }
+    resolved = context.openapiDefinitions[refName] || {};
+  }
+
+  if (!Array.isArray(resolved.allOf) || resolved.allOf.length === 0) {
+    return resolved;
+  }
+
+  const properties: Record<string, OpenApiSchemaLike> = { ...resolved.properties };
+  const required = new Set<string>(Array.isArray(resolved.required) ? resolved.required : []);
+  for (const branch of resolved.allOf) {
+    const member = resolveParameterObject(branch, contentType, context, new Set(seenRefs));
+    Object.assign(properties, member.properties);
+    if (Array.isArray(member.required)) {
+      member.required.forEach((name: string) => required.add(name));
+    }
+  }
+
+  const merged: OpenAPIDefinition = { ...resolved, type: "object", properties };
+  delete merged.allOf;
+  if (required.size > 0) {
+    merged.required = [...required];
+  } else {
+    delete merged.required;
+  }
+  return merged;
 }

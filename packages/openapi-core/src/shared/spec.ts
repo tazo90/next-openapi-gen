@@ -28,7 +28,7 @@ export function applyParameterExamples(
   for (const [name, example] of Object.entries(examples)) {
     const direct = paramsByName.get(name);
     if (direct) {
-      direct.examples = { ...direct.examples, [name]: structuredClone(example) };
+      setParameterExample(direct, name, structuredClone(example));
       continue;
     }
 
@@ -51,12 +51,25 @@ export function applyParameterExamples(
       if (!parameter) {
         continue;
       }
-      parameter.examples = {
-        ...parameter.examples,
-        [name]: { ...structuredClone(example), value: nested as JsonValue },
-      };
+      setParameterExample(parameter, name, {
+        ...structuredClone(example),
+        value: nested as JsonValue,
+      });
     }
   }
+}
+
+/**
+ * Adds a named example to a parameter. `example` and `examples` are mutually
+ * exclusive on a Parameter Object, so the single `example` is dropped.
+ */
+function setParameterExample(
+  parameter: OpenApiParameter,
+  name: string,
+  example: OpenApiExampleMap[string],
+): void {
+  parameter.examples = { ...parameter.examples, [name]: example };
+  delete parameter.example;
 }
 
 export function cleanSpec(spec: OpenApiDocument): OpenApiDocument {

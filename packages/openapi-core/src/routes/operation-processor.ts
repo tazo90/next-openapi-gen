@@ -257,7 +257,7 @@ export class OperationProcessor {
         "createRequestParamsMs",
         () => this.schemaProcessor.createRequestParamsSchema(headerContent.params, false, "header"),
       );
-      parameters.push(...headerParams);
+      parameters.push(...this.dropIgnoredHeaderParameters(headerParams, routePath, filePath));
     }
 
     if (dataTypes.cookieType) {
@@ -680,15 +680,48 @@ export class OperationProcessor {
     };
   }
 
+  /**
+   * OpenAPI says header parameters named `Accept`, `Content-Type` or `Authorization`
+   * SHALL be ignored, so they are dropped with a pointer to the right construct.
+   */
+  private dropIgnoredHeaderParameters<T extends { name: string }>(
+    headerParams: T[],
+    routePath: string,
+    filePath: string | undefined,
+  ): T[] {
+    return headerParams.filter((parameter) => {
+      const replacement = IGNORED_HEADER_PARAMETERS[parameter.name.toLowerCase()];
+      if (!replacement) {
+        return true;
+      }
+
+      this.diagnostics?.add({
+        code: "ignored-header-parameter",
+        severity: "warning",
+        message: `Header parameter "${parameter.name}" is ignored by OpenAPI and was not emitted; ${replacement}.`,
+        filePath,
+        routePath,
+        metadata: { name: parameter.name, suggestedFix: replacement },
+      });
+      return false;
+    });
+  }
+
   private createQuerystringParameter(dataTypes: DataTypes): OpenApiParameter | undefined {
     if (!dataTypes.querystringType) {
       return undefined;
     }
 
+    const querystringSchema = this.schemaProcessor.getSchemaContent({
+      querystringType: dataTypes.querystringType,
+    })?.querystring;
+    const hasRequiredMembers =
+      Array.isArray(querystringSchema?.required) && querystringSchema.required.length > 0;
+
     return {
       in: "querystring",
       name: dataTypes.querystringName || "query",
-      required: false,
+      required: hasRequiredMembers,
       content: {
         "application/x-www-form-urlencoded": {
           schema: {
@@ -705,6 +738,12 @@ export class OperationProcessor {
     };
   }
 }
+
+const IGNORED_HEADER_PARAMETERS: Record<string, string> = {
+  accept: "describe response media types with @responseContentType instead",
+  authorization: "describe authentication with @auth or @security instead",
+  "content-type": "describe request media types with @contentType instead",
+};
 
 function isNamedQueryParameter(
   parameter: NonNullable<OpenApiOperation["parameters"]>[number],
