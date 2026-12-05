@@ -24,6 +24,7 @@ const EXTERNAL_DOCS_TAG_RE = /^\s*\*?\s*@externalDocs\s+([^\n\r]+)/m;
 const SECURITY_TAG_RE = /^\s*\*?\s*@security\s+([^\n\r]+)/gm;
 const RESPONSE_HEADER_TAG_RE = /^\s*\*?\s*@responseHeader\s+([^\n\r]+)/gm;
 const LINK_TAG_RE = /^\s*\*?\s*@link\s+([^\n\r]+)/gm;
+const VENDOR_EXTENSION_TAG_RE = /^\s*\*?\s*@(x-[\w.-]+)[ \t]*([^\n\r]*)/gm;
 const CALLBACK_TAG_RE = /^\s*\*?\s*@callback\s+([^\n\r]+)/gm;
 const OPENAPI_OVERRIDE_RE = /@openapi-override\s+(\{[\s\S]*?\})\s*(?=(?:\n\s*(?:\*\s*)?@|\n?$))/;
 const QUERYSTRING_TAG_RE = /@querystring\s+([^\s]+)(?:\s+as\s+(\S+))?/m;
@@ -266,6 +267,11 @@ export function parseJSDocBlock(commentValue: string, filePath?: string): DataTy
   const callbacks = parseCallbackTags(normalizedComment);
   if (callbacks.length > 0) {
     result.callbacks = callbacks;
+  }
+
+  const extensions = parseVendorExtensionTags(normalizedComment);
+  if (extensions) {
+    result.extensions = extensions;
   }
 
   const override = parseOpenApiOverrideTag(normalizedComment);
@@ -574,6 +580,54 @@ function parseCallbackTags(commentValue: string): import("./types.js").JSDocCall
     callbacks.push(callback);
   }
   return callbacks;
+}
+
+/**
+ * `@x-<name> <value>` adds an OpenAPI specification extension to the operation. The value is
+ * JSON when it parses, a list when it has commas, otherwise a string; a bare tag is `true`.
+ * Repeated tags merge: objects shallowly, anything else into one array.
+ */
+function parseVendorExtensionTags(commentValue: string): Record<string, JsonValue> | undefined {
+  let extensions: Record<string, JsonValue> | undefined;
+  for (const match of commentValue.matchAll(VENDOR_EXTENSION_TAG_RE)) {
+    const name = match[1] as string;
+    const value = parseVendorExtensionValue((match[2] as string).trim());
+    extensions ??= {};
+    extensions[name] =
+      name in extensions ? mergeVendorExtensionValues(extensions[name] as JsonValue, value) : value;
+  }
+  return extensions;
+}
+
+function parseVendorExtensionValue(raw: string): JsonValue {
+  if (!raw) {
+    return true;
+  }
+  try {
+    return JSON.parse(raw) as JsonValue;
+  } catch {
+    if (raw.includes(",")) {
+      return raw
+        .split(",")
+        .map((entry) => entry.trim())
+        .filter(Boolean);
+    }
+    return raw;
+  }
+}
+
+function mergeVendorExtensionValues(existing: JsonValue, next: JsonValue): JsonValue {
+  if (isJsonObject(existing) && isJsonObject(next)) {
+    return { ...existing, ...next };
+  }
+  return [
+    ...(Array.isArray(existing) ? existing : [existing]),
+    ...(Array.isArray(next) ? next : [next]),
+  ];
+}
+
+function isJsonObject(value: JsonValue): value is { [key: string]: JsonValue } {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export function parseOpenApiOverrideTag(

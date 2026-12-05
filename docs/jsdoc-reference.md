@@ -50,6 +50,7 @@ explicit `@response` metadata always wins over inferred responses.
 | `@tagParent`              | OpenAPI `3.2` tag parent                                                                                                         |
 | `@deprecated`             | Mark the operation as deprecated (optional reason on same line)                                                                  |
 | `@openapi`                | Explicitly include the operation when `includeOpenApiRoutes` is enabled                                                          |
+| `@x-<name>`               | Operation vendor extension `x-<name>`; see [Vendor extensions](#vendor-extensions)                                               |
 | `@openapi-override`       | Deep-merge extra OpenAPI fields onto the operation (JSON object)                                                                 |
 | `@ignore`                 | Exclude the operation from generation                                                                                            |
 | `@method`                 | Required HTTP method tag for Pages Router handlers                                                                               |
@@ -511,6 +512,46 @@ type Health = {
 
 For Zod schemas, use `.describe()` / `.meta()` instead — see the
 [README](../README.md#add-openapi-metadata-directly-in-zod-schemas).
+
+## Vendor extensions
+
+Any tag that starts with `@x-` becomes an OpenAPI specification extension on the
+operation, so permission, scope, or gateway metadata can live next to the handler
+instead of in a post-processing script.
+
+```ts
+/**
+ * Create report
+ * @response 202:AdminReport
+ * @x-required-permissions reports:write
+ * @x-oauth-scopes reports.read, reports.write
+ * @x-audit {"event":"admin.report.created","retainDays":365}
+ * @x-internal
+ * @openapi
+ */
+export async function POST() {
+  return Response.json({}, { status: 202 });
+}
+```
+
+emits:
+
+```json
+{
+  "x-required-permissions": "reports:write",
+  "x-oauth-scopes": ["reports.read", "reports.write"],
+  "x-audit": { "event": "admin.report.created", "retainDays": 365 },
+  "x-internal": true
+}
+```
+
+- A value that parses as JSON is used as JSON (`100`, `true`, `["a"]`, `{"a":1}`).
+- Otherwise a value with commas becomes a list of trimmed strings, and anything else stays a string.
+- A tag without a value is `true`.
+- Repeating a tag merges the values: objects shallowly, anything else into one array, so
+  two `@x-required-permissions` lines give `["reports:read", "reports:write"]`.
+
+`@openapi-override` is applied afterwards and wins when both set the same field.
 
 ## Escape hatch: openapi-override
 

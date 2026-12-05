@@ -133,6 +133,32 @@ describe("jsdoc", () => {
     expect(nextLine?.description).toBe("Mail support@example.com\nfor access.");
   });
 
+  it("reads @x-<name> tags as operation vendor extensions", () => {
+    const data = parseJSDocBlock(`*
+ * Create report
+ * @x-required-permissions reports:write
+ * @x-required-permissions reports:admin
+ * @x-oauth-scopes reports.read, reports.write
+ * @x-rate-limit 100
+ * @x-audit {"event":"report.created","retain":true}
+ * @x-audit {"level":"info"}
+ * @x-owner billing-team@example.com
+ * @x-internal
+ * @openapi
+ `);
+
+    expect(data.extensions).toEqual({
+      "x-required-permissions": ["reports:write", "reports:admin"],
+      "x-oauth-scopes": ["reports.read", "reports.write"],
+      "x-rate-limit": 100,
+      "x-audit": { event: "report.created", retain: true, level: "info" },
+      "x-owner": "billing-team@example.com",
+      "x-internal": true,
+    });
+    expect(data.summary).toBe("Create report");
+    expect(parseJSDocBlock("@openapi\n@summary Plain").extensions).toBeUndefined();
+  });
+
   it("returns empty metadata when no JSDoc is attached", () => {
     const data = getExportCommentData("export const GET = async () => {};");
 

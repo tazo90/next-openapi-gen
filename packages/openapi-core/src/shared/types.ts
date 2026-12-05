@@ -399,6 +399,8 @@ export type DataTypes = {
   responseHeaders?: JSDocResponseHeader[] | undefined;
   responseLinks?: JSDocResponseLink[] | undefined;
   callbacks?: JSDocCallback[] | undefined;
+  /** Operation-level `x-*` specification extensions from `@x-<name>` tags. */
+  extensions?: Record<string, JsonValue> | undefined;
   openapiOverride?: Record<string, JsonValue> | undefined;
   isOpenApi?: boolean | undefined;
   isIgnored?: boolean | undefined;
