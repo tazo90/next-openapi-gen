@@ -597,6 +597,90 @@ function transformExampleMap(
   return nextExamples;
 }
 
+/** Keywords whose value is a single subschema. */
+const SINGLE_SUBSCHEMA_KEYWORDS = [
+  "items",
+  "additionalItems",
+  "additionalProperties",
+  "not",
+  "if",
+  "then",
+  "else",
+  "contains",
+  "propertyNames",
+  "unevaluatedItems",
+  "unevaluatedProperties",
+  "contentSchema",
+] as const;
+
+/** Keywords whose value is an array of subschemas. */
+const ARRAY_SUBSCHEMA_KEYWORDS = ["allOf", "anyOf", "oneOf", "prefixItems"] as const;
+
+/** Keywords whose value maps names to subschemas. */
+const MAP_SUBSCHEMA_KEYWORDS = [
+  "properties",
+  "patternProperties",
+  "dependentSchemas",
+  "$defs",
+  "definitions",
+] as const;
+
+/** The Schema Object fields OpenAPI 3.0 defines; anything else is not valid there. */
+const OPENAPI_30_SCHEMA_KEYWORDS = new Set([
+  "$ref",
+  "title",
+  "multipleOf",
+  "maximum",
+  "exclusiveMaximum",
+  "minimum",
+  "exclusiveMinimum",
+  "maxLength",
+  "minLength",
+  "pattern",
+  "maxItems",
+  "minItems",
+  "uniqueItems",
+  "maxProperties",
+  "minProperties",
+  "required",
+  "enum",
+  "type",
+  "allOf",
+  "oneOf",
+  "anyOf",
+  "not",
+  "items",
+  "properties",
+  "additionalProperties",
+  "description",
+  "format",
+  "default",
+  "nullable",
+  "discriminator",
+  "readOnly",
+  "writeOnly",
+  "xml",
+  "externalDocs",
+  "example",
+  "deprecated",
+]);
+
+/** JSON Schema keywords that OpenAPI 3.0 carries as registered `x-jsonschema-*` extensions. */
+const JSON_SCHEMA_EXTENSION_KEYWORDS = [
+  "$anchor",
+  "contains",
+  "minContains",
+  "maxContains",
+  "contentSchema",
+  "dependentSchemas",
+  "if",
+  "then",
+  "else",
+  "patternProperties",
+  "propertyNames",
+  "unevaluatedProperties",
+] as const;
+
 function transformSchema(
   schema: OpenApiSchema,
   capabilities: OpenApiVersionCapabilities,
@@ -606,69 +690,11 @@ function transformSchema(
     return schema;
   }
 
-  let nextSchema = structuredClone(schema);
-
-  if (nextSchema.properties) {
-    nextSchema.properties = Object.fromEntries(
-      Object.entries(nextSchema.properties).map(([name, propertySchema]) => [
-        name,
-        transformSchema(propertySchema, capabilities, mediaTypeName),
-      ]),
-    );
-  }
-
-  if (nextSchema.items && isRecord(nextSchema.items)) {
-    nextSchema.items = transformSchema(nextSchema.items, capabilities, mediaTypeName);
-  }
-
-  if (nextSchema.prefixItems) {
-    nextSchema.prefixItems = nextSchema.prefixItems.map((itemSchema) =>
-      transformSchema(itemSchema, capabilities, mediaTypeName),
-    );
-  }
-
-  if (nextSchema.oneOf) {
-    nextSchema.oneOf = nextSchema.oneOf.map((itemSchema) =>
-      transformSchema(itemSchema, capabilities, mediaTypeName),
-    );
-  }
-
-  if (nextSchema.anyOf) {
-    nextSchema.anyOf = nextSchema.anyOf.map((itemSchema) =>
-      transformSchema(itemSchema, capabilities, mediaTypeName),
-    );
-  }
-
-  if (nextSchema.allOf) {
-    nextSchema.allOf = nextSchema.allOf.map((itemSchema) =>
-      transformSchema(itemSchema, capabilities, mediaTypeName),
-    );
-  }
-
-  if (nextSchema.additionalProperties && isRecord(nextSchema.additionalProperties)) {
-    nextSchema.additionalProperties = transformSchema(
-      nextSchema.additionalProperties,
-      capabilities,
-      mediaTypeName,
-    );
-  }
-
-  if (nextSchema.if && isRecord(nextSchema.if)) {
-    nextSchema.if = transformSchema(nextSchema.if, capabilities, mediaTypeName);
-  }
-
-  const thenSchema = Reflect.get(nextSchema, "then");
-  if (thenSchema && isRecord(thenSchema)) {
-    Reflect.set(nextSchema, "then", transformSchema(thenSchema, capabilities, mediaTypeName));
-  }
-
-  if (nextSchema.else && isRecord(nextSchema.else)) {
-    nextSchema.else = transformSchema(nextSchema.else, capabilities, mediaTypeName);
-  }
-
-  nextSchema = capabilities.supportsOpenApi31Schema
-    ? upgradeSchemaForOpenApi31(nextSchema, mediaTypeName)
-    : downgradeSchemaForOpenApi30(nextSchema, mediaTypeName);
+  // Convert the node itself first, so subschemas it creates or rearranges (tuple items,
+  // nullable union branches, `allOf` wrappers) are converted by the walk below.
+  let nextSchema = capabilities.supportsOpenApi31Schema
+    ? upgradeSchemaForOpenApi31(schema, mediaTypeName)
+    : downgradeSchemaForOpenApi30(schema, mediaTypeName);
 
   if (
     !capabilities.supportsDiscriminatorDefaultMapping &&
@@ -680,7 +706,52 @@ function transformSchema(
     nextSchema.discriminator = nextDiscriminator;
   }
 
+  nextSchema = mapSubschemas(nextSchema, (subschema) => {
+    if (!capabilities.supportsOpenApi31Schema && typeof subschema === "boolean") {
+      // OpenAPI 3.0 allows boolean schemas only for `additionalProperties`.
+      return subschema ? {} : { not: {} };
+    }
+    return transformSchema(subschema as OpenApiSchema, capabilities, mediaTypeName);
+  });
+
   return nextSchema;
+}
+
+/**
+ * Maps every direct subschema of `schema`. `additionalProperties` and `items` keep their
+ * boolean form, since both OpenAPI versions accept it there.
+ */
+function mapSubschemas(
+  schema: OpenApiSchema,
+  map: (subschema: OpenApiSchema | boolean) => OpenApiSchema | boolean,
+): OpenApiSchema {
+  const record = schema as Record<string, unknown>;
+  const mapOne = (value: unknown, keepBoolean: boolean) =>
+    isRecord(value) || (typeof value === "boolean" && !keepBoolean)
+      ? map(value as OpenApiSchema | boolean)
+      : value;
+
+  for (const keyword of SINGLE_SUBSCHEMA_KEYWORDS) {
+    if (keyword in record) {
+      const keepBoolean = keyword === "additionalProperties" || keyword === "items";
+      record[keyword] = mapOne(record[keyword], keepBoolean);
+    }
+  }
+
+  for (const keyword of ARRAY_SUBSCHEMA_KEYWORDS) {
+    if (Array.isArray(record[keyword])) {
+      record[keyword] = record[keyword].map((item) => mapOne(item, false));
+    }
+  }
+
+  for (const keyword of MAP_SUBSCHEMA_KEYWORDS) {
+    const value = record[keyword];
+    if (isRecord(value)) {
+      record[keyword] = mapObjectValues(value, (item) => mapOne(item, false));
+    }
+  }
+
+  return schema;
 }
 
 /**
@@ -696,7 +767,11 @@ function addNullToEnum(schema: OpenApiSchema): void {
 function upgradeSchemaForOpenApi31(schema: OpenApiSchema, mediaTypeName?: string): OpenApiSchema {
   let nextSchema = structuredClone(schema);
 
-  if (nextSchema.nullable) {
+  for (const keyword of JSON_SCHEMA_EXTENSION_KEYWORDS) {
+    promoteExtensionField(nextSchema, keyword, "3.1");
+  }
+
+  if (nextSchema.nullable === true) {
     delete nextSchema.nullable;
 
     if (typeof nextSchema.type === "string") {
@@ -707,11 +782,13 @@ function upgradeSchemaForOpenApi31(schema: OpenApiSchema, mediaTypeName?: string
       addNullToEnum(nextSchema);
     } else {
       const baseSchema = structuredClone(nextSchema);
-      delete baseSchema.nullable;
       nextSchema = {
         anyOf: [baseSchema, { type: "null" }],
       };
     }
+  } else if ("nullable" in nextSchema) {
+    // `nullable` is an OpenAPI 3.0 keyword; `false` is its default, so dropping it is lossless.
+    delete nextSchema.nullable;
   }
 
   if (typeof nextSchema.exclusiveMinimum === "boolean") {
@@ -758,6 +835,122 @@ function upgradeSchemaForOpenApi31(schema: OpenApiSchema, mediaTypeName?: string
   return nextSchema;
 }
 
+/** Whether a union branch accepts only `null`. */
+function isNullOnlySchema(schema: unknown): boolean {
+  if (!isRecord(schema)) {
+    return false;
+  }
+  if (schema.type === "null") {
+    return true;
+  }
+  if (Array.isArray(schema.type)) {
+    return schema.type.length > 0 && schema.type.every((typeName) => typeName === "null");
+  }
+  if (typeof schema.type === "undefined" && !("$ref" in schema)) {
+    return (
+      schema.const === null ||
+      (Array.isArray(schema.enum) && schema.enum.length === 1 && schema.enum[0] === null)
+    );
+  }
+  return false;
+}
+
+/** OpenAPI 3.0 has no `null` type: a schema that only accepts `null` is a nullable enum. */
+function toNullOnlySchema(schema: OpenApiSchema): OpenApiSchema {
+  const nextSchema = { ...schema };
+  delete nextSchema.type;
+  delete nextSchema.const;
+  nextSchema.nullable = true;
+  nextSchema.enum = [null];
+  return nextSchema;
+}
+
+/** Marks one union branch nullable, wrapping a `$ref` because 3.0 ignores its siblings. */
+function toNullableBranch(branch: OpenApiSchema): OpenApiSchema {
+  if (!isRecord(branch)) {
+    return branch;
+  }
+  const nextBranch: OpenApiSchema = branch.$ref
+    ? { allOf: [structuredClone(branch)], nullable: true }
+    : { ...structuredClone(branch), nullable: true };
+  addNullToEnum(nextBranch);
+  return nextBranch;
+}
+
+/**
+ * Rewrites JSON Schema `null` handling (`type: "null"`, type arrays, `null` union
+ * branches) into OpenAPI 3.0 `nullable`.
+ */
+function downgradeNullability(schema: OpenApiSchema): OpenApiSchema {
+  let nextSchema = schema;
+
+  if (Array.isArray(nextSchema.type)) {
+    const nonNullTypes = nextSchema.type.filter((typeName) => typeName !== "null");
+    const hasNull = nonNullTypes.length !== nextSchema.type.length || nextSchema.nullable === true;
+
+    if (nonNullTypes.length === 0) {
+      return toNullOnlySchema(nextSchema);
+    }
+
+    if (nonNullTypes.length === 1) {
+      nextSchema.type = nonNullTypes[0];
+      if (hasNull) {
+        nextSchema.nullable = true;
+      }
+    } else {
+      // Several types: one `anyOf` branch per type. Type-specific keywords stay on the
+      // outer schema, where JSON Schema already applies them only to matching values.
+      delete nextSchema.type;
+      delete nextSchema.nullable;
+      const branches: OpenApiSchema[] = nonNullTypes.map((typeName) =>
+        hasNull ? { type: typeName, nullable: true } : { type: typeName },
+      );
+      if (nextSchema.anyOf) {
+        nextSchema.allOf = [...(nextSchema.allOf ?? []), { anyOf: branches }];
+      } else {
+        nextSchema.anyOf = branches;
+      }
+    }
+  }
+
+  if (nextSchema.type === "null") {
+    return toNullOnlySchema(nextSchema);
+  }
+
+  for (const keyword of ["anyOf", "oneOf"] as const) {
+    const branches = nextSchema[keyword];
+    if (!Array.isArray(branches) || !branches.some(isNullOnlySchema)) {
+      continue;
+    }
+
+    const baseBranches = branches.filter((branch) => !isNullOnlySchema(branch));
+    const { [keyword]: _branches, ...outerMeta } = nextSchema;
+
+    if (baseBranches.length === 0) {
+      return toNullOnlySchema(outerMeta);
+    }
+
+    if (baseBranches.length === 1) {
+      const baseBranch = baseBranches[0] as OpenApiSchema;
+      // OpenAPI 3.0 ignores the siblings of a `$ref`, so `nullable` must sit
+      // next to an `allOf` that wraps it.
+      nextSchema = {
+        ...(baseBranch.$ref
+          ? { allOf: [structuredClone(baseBranch)] }
+          : structuredClone(baseBranch)),
+        ...outerMeta,
+        nullable: true,
+      };
+      // The merged base branch may itself carry a type array or a null union.
+      return downgradeNullability(nextSchema);
+    }
+
+    nextSchema = { ...outerMeta, [keyword]: baseBranches.map(toNullableBranch) };
+  }
+
+  return nextSchema;
+}
+
 function downgradeSchemaForOpenApi30(schema: OpenApiSchema, mediaTypeName?: string): OpenApiSchema {
   let nextSchema = structuredClone(schema);
 
@@ -772,29 +965,10 @@ function downgradeSchemaForOpenApi30(schema: OpenApiSchema, mediaTypeName?: stri
     nextSchema.discriminator = nextDiscriminator;
   }
 
-  if (Array.isArray(nextSchema.type) && nextSchema.type.includes("null")) {
-    const nonNullTypes = nextSchema.type.filter((typeName) => typeName !== "null");
-    if (nonNullTypes.length === 1 && typeof nonNullTypes[0] === "string") {
-      nextSchema.type = nonNullTypes[0];
-      nextSchema.nullable = true;
-    }
-  }
-
-  if (nextSchema.anyOf?.length === 2) {
-    const nullableBranch = nextSchema.anyOf.find((item) => item.type === "null");
-    const baseBranch = nextSchema.anyOf.find((item) => item.type !== "null");
-    if (nullableBranch && baseBranch) {
-      const { anyOf: _anyOf, ...outerMeta } = nextSchema;
-      // OpenAPI 3.0 ignores the siblings of a `$ref`, so `nullable` must sit
-      // next to an `allOf` that wraps it.
-      nextSchema = {
-        ...(baseBranch.$ref
-          ? { allOf: [structuredClone(baseBranch)] }
-          : structuredClone(baseBranch)),
-        ...outerMeta,
-        nullable: true,
-      };
-    }
+  if (isNullOnlySchema(nextSchema)) {
+    nextSchema = toNullOnlySchema(nextSchema);
+  } else {
+    nextSchema = downgradeNullability(nextSchema);
   }
 
   if (nextSchema.nullable === true) {
@@ -825,8 +999,10 @@ function downgradeSchemaForOpenApi30(schema: OpenApiSchema, mediaTypeName?: stri
     }
   }
 
-  if (Array.isArray(nextSchema.examples) && nextSchema.examples.length > 0) {
-    nextSchema.example ??= nextSchema.examples[0];
+  if (Array.isArray(nextSchema.examples)) {
+    if (nextSchema.examples.length > 0) {
+      nextSchema.example ??= nextSchema.examples[0];
+    }
     delete nextSchema.examples;
   }
 
@@ -843,10 +1019,6 @@ function downgradeSchemaForOpenApi30(schema: OpenApiSchema, mediaTypeName?: stri
     }
   }
 
-  moveFieldToExtension(nextSchema, "contentEncoding", "3.0");
-  moveFieldToExtension(nextSchema, "contentMediaType", "3.0");
-  delete nextSchema.$schema;
-
   if (Array.isArray(nextSchema.prefixItems) && nextSchema.prefixItems.length > 0) {
     const prefixItems = nextSchema.prefixItems;
     const restItems = isRecord(nextSchema.items) ? nextSchema.items : null;
@@ -858,32 +1030,28 @@ function downgradeSchemaForOpenApi30(schema: OpenApiSchema, mediaTypeName?: stri
     delete nextSchema.prefixItems;
   }
 
-  // OpenAPI 3.0 does not support several JSON Schema 2020-12 keywords natively.
-  // Registered OAI extensions keep the data; unregistered keywords are dropped.
-  const unsupportedOpenApi30Keywords: readonly string[] = [
-    "propertyNames",
-    "dependentSchemas",
-    "dependentRequired",
-    "unevaluatedProperties",
-    "unevaluatedItems",
-    "patternProperties",
-    "contentSchema",
-    "prefixItems",
-    "$defs",
-    "if",
-    "then",
-    "else",
-  ];
-  for (const keyword of unsupportedOpenApi30Keywords) {
-    if (keyword in nextSchema) {
-      moveFieldToExtension(nextSchema, keyword, "3.0");
-      if (keyword in nextSchema) {
-        delete (nextSchema as Record<string, unknown>)[keyword];
-      }
+  // Keywords outside the OpenAPI 3.0 Schema Object: registered OAI extensions keep the
+  // data in its JSON Schema form, anything else is dropped.
+  const record = nextSchema as Record<string, unknown>;
+  for (const keyword of Object.keys(record)) {
+    if (keyword.startsWith("x-") || OPENAPI_30_SCHEMA_KEYWORDS.has(keyword)) {
+      continue;
     }
+    moveFieldToExtension(record, keyword, "3.0");
+    delete record[keyword];
+  }
+
+  // OpenAPI 3.0 ignores the siblings of a `$ref`; keep them by wrapping it in `allOf`.
+  if (typeof nextSchema.$ref === "string" && Object.keys(nextSchema).some(isRefSiblingKey)) {
+    const { $ref, ...siblings } = nextSchema;
+    nextSchema = { allOf: [{ $ref }], ...siblings };
   }
 
   return nextSchema;
+}
+
+function isRefSiblingKey(key: string): boolean {
+  return key !== "$ref" && !key.startsWith("x-");
 }
 
 function isRecord(value: unknown): value is Record<string, any> {
