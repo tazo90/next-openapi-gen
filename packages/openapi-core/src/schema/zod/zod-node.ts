@@ -49,6 +49,7 @@ export type ZodNodeHost = {
   processZodUnion: (node: t.CallExpression) => OpenApiSchema;
   referenceSchemaByName: (schemaName: string) => OpenApiSchema;
   resolveImportPath: (currentFilePath: string, importSource: string) => string | null;
+  resolveSchemaMember: (node: t.MemberExpression) => OpenApiSchema | null;
   runtimeExporter: {
     exportSchema: (
       node: t.Node,
@@ -260,13 +261,20 @@ export function convertZodNode(converter: ZodNodeHost, inputNode: t.Node): OpenA
     }
   }
 
-  // Handle chained methods, e.g., z.string().email().min(5)
+  // Handle chained methods, e.g., z.string().email().min(5), or methods on a schema
+  // member such as `Event.options[0].partial()` / `Invoice.shape.kind.optional()`.
   if (
     t.isCallExpression(node) &&
     t.isMemberExpression(node.callee) &&
-    t.isCallExpression(node.callee.object)
+    (t.isCallExpression(node.callee.object) || t.isMemberExpression(node.callee.object))
   ) {
     return converter.processZodChain(node);
+  }
+
+  // `Invoice.shape.kind`, `Event.options[0]`, `Tags.element`
+  if (t.isMemberExpression(node)) {
+    const member = converter.resolveSchemaMember(node);
+    if (member) return member;
   }
 
   // Handle schema references like z.lazy(() => AnotherSchema)
