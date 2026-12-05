@@ -217,6 +217,10 @@ export interface AudioInterface { ... }
 
 Existing `@requestBody audioSchema` or `@response audioSchema` references in route handlers continue to work — the generator resolves them transparently to the override name. See [docs/jsdoc-reference.md#component-naming](./docs/jsdoc-reference.md#component-naming) for details.
 
+### Request and response shapes
+
+A Zod schema used for both a request and a response can have two shapes: a `.default()` field is optional in a request but always present in a response, and `.pipe()` / `z.coerce` can change the type. Request bodies and parameters use the input shape and responses the output shape, as Zod's `z.toJSONSchema(schema, { io })` does. When the shapes differ, `SettingsSchema` holds the input and `SettingsSchemaOutput` the output; otherwise there is one component. See [docs/jsdoc-reference.md#zod--request-and-response-shapes](./docs/jsdoc-reference.md#zod--request-and-response-shapes).
+
 ### Generate docs from Drizzle schemas
 
 `next-openapi-gen` works well with `drizzle-zod`, so your database schema, validation, and API docs can share the same source of truth.

@@ -1277,7 +1277,9 @@ export const EnvelopeSchema = createEnvelope({
       expect(converter.zodSchemas.PipedRef).toEqual({
         $ref: "#/components/schemas/UserSchema",
       });
-      expect(converter.zodSchemas.PipedUnion).toMatchObject({
+      // A piped schema's input and output differ: the input keeps the name.
+      expect(converter.zodSchemas.PipedUnion).toMatchObject({ type: "string" });
+      expect(converter.zodSchemas.PipedUnionOutput).toMatchObject({
         anyOf: expect.any(Array),
       });
       expect(converter.zodSchemas.BoundedHigh).toMatchObject({ type: "number" });

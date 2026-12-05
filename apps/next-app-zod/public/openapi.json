@@ -89,6 +89,39 @@
           "street",
           "houseNumber",
           "city",
+          "postalCode"
+        ]
+      },
+      "AddressOutput": {
+        "type": "object",
+        "properties": {
+          "street": {
+            "type": "string",
+            "description": "Street name"
+          },
+          "houseNumber": {
+            "type": "string",
+            "description": "House/apartment number"
+          },
+          "city": {
+            "type": "string",
+            "description": "City"
+          },
+          "postalCode": {
+            "type": "string",
+            "pattern": "^\\d{2}-\\d{3}$",
+            "description": "Postal code (format: XX-XXX)"
+          },
+          "country": {
+            "type": "string",
+            "default": "Poland",
+            "description": "Country"
+          }
+        },
+        "required": [
+          "street",
+          "houseNumber",
+          "city",
           "postalCode",
           "country"
         ]
@@ -1949,7 +1982,6 @@
           }
         },
         "required": [
-          "includeArchived",
           "query"
         ]
       },
@@ -3060,6 +3092,30 @@
           "pagination"
         ]
       },
+      "PaginatedUsersSchemaOutput": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserDetailedSchemaOutput"
+            },
+            "description": "Array of items"
+          },
+          "pagination": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaginationMeta"
+              }
+            ],
+            "description": "Pagination metadata"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ]
+      },
       "PaginationMeta": {
         "type": "object",
         "properties": {
@@ -3764,10 +3820,7 @@
             "default": "USD",
             "description": "Currency for prices"
           }
-        },
-        "required": [
-          "currency"
-        ]
+        }
       },
       "ProductResponseSchema": {
         "type": "object",
@@ -5609,6 +5662,114 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Address"
+            },
+            "description": "List of user addresses"
+          },
+          "primaryAddress": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Index of primary address"
+          },
+          "preferences": {
+            "type": "object",
+            "properties": {
+              "language": {
+                "type": "string",
+                "enum": [
+                  "pl",
+                  "en",
+                  "de"
+                ],
+                "default": "en",
+                "description": "Preferred language"
+              },
+              "theme": {
+                "type": "string",
+                "enum": [
+                  "light",
+                  "dark",
+                  "system"
+                ],
+                "default": "system",
+                "description": "Preferred theme"
+              },
+              "notifications": {
+                "type": "boolean",
+                "default": true,
+                "description": "Whether notifications are enabled"
+              }
+            },
+            "description": "User preferences"
+          },
+          "paymentMethods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentMethodSchema"
+            },
+            "description": "Saved payment methods"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Account creation date"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last update date"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "role",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "UserDetailedSchemaOutput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Unique user identifier"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "User's email address"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100,
+            "description": "User's full name"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "admin",
+              "moderator"
+            ],
+            "description": "User's role in the system"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^\\+48 \\d{3} \\d{3} \\d{3}$",
+            "description": "Phone number (format: +48 XXX XXX XXX)"
+          },
+          "birthDate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Date of birth"
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddressOutput"
             },
             "description": "List of user addresses"
           },
@@ -10333,7 +10494,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserDetailedSchema"
+                  "$ref": "#/components/schemas/UserDetailedSchemaOutput"
                 }
               }
             }
@@ -13146,7 +13307,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserDetailedSchema"
+                  "$ref": "#/components/schemas/UserDetailedSchemaOutput"
                 }
               }
             }
@@ -13203,7 +13364,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserDetailedSchema"
+                  "$ref": "#/components/schemas/UserDetailedSchemaOutput"
                 }
               }
             },
@@ -13273,7 +13434,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserDetailedSchema"
+                  "$ref": "#/components/schemas/UserDetailedSchemaOutput"
                 }
               }
             }
@@ -13426,7 +13587,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedUsersSchema"
+                  "$ref": "#/components/schemas/PaginatedUsersSchemaOutput"
                 }
               }
             }

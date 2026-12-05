@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   escapeRegExp,
   extractDescriptionFromArguments,
+  getPropertyOptionality,
   hasOptionalMethod,
   isNullBranchNode,
   isOptionalCall,
@@ -991,5 +992,49 @@ describe("Zod node helpers", () => {
         },
       ),
     ).toMatchObject({ type: "string", nullable: true });
+  });
+});
+
+describe("getPropertyOptionality", () => {
+  const optionality = (source: string, zodLocalName?: string) =>
+    getPropertyOptionality(getFirstInitializer(source) as t.CallExpression, zodLocalName);
+
+  it("makes a defaulted key optional on input and required on output", () => {
+    expect(optionality('z.string().default("x")')).toEqual({ input: true, output: false });
+    expect(optionality("z.number().prefault(1).min(0)")).toEqual({ input: true, output: false });
+    expect(optionality("z.array(z.string()).default([])")).toEqual({
+      input: true,
+      output: false,
+    });
+  });
+
+  it("lets the outermost of optional and default decide the output side", () => {
+    expect(optionality("z.number().optional().default(3)")).toEqual({
+      input: true,
+      output: false,
+    });
+    expect(optionality("z.number().default(3).optional()")).toEqual({
+      input: true,
+      output: true,
+    });
+    expect(optionality("z.string().nullish()")).toEqual({ input: true, output: true });
+  });
+
+  it("handles Zod Mini functional wrappers", () => {
+    expect(optionality("z.optional(z.string())")).toEqual({ input: true, output: true });
+    expect(optionality('z._default(z.string(), "x")')).toEqual({ input: true, output: false });
+    expect(optionality('zm.prefault(zm.string(), "x")', "zm")).toEqual({
+      input: true,
+      output: false,
+    });
+    expect(optionality('z._default(z.optional(z.string()), "x")')).toEqual({
+      input: true,
+      output: false,
+    });
+  });
+
+  it("keeps a plain key required on both sides", () => {
+    expect(optionality("z.string().min(1)")).toEqual({ input: false, output: false });
+    expect(optionality("schema[key]()")).toEqual({ input: false, output: false });
   });
 });
