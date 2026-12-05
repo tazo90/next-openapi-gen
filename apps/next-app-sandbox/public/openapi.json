@@ -659,6 +659,27 @@
           "email"
         ]
       },
+      "CoerceBodyOutput": {
+        "type": "object",
+        "properties": {
+          "traceId": {
+            "$ref": "#/components/schemas/TraceId"
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "traceId",
+          "amount",
+          "email"
+        ]
+      },
       "CoerceQuery": {
         "type": "object",
         "properties": {
@@ -675,10 +696,7 @@
             "type": "string",
             "format": "date-time"
           }
-        },
-        "required": [
-          "count"
-        ]
+        }
       },
       "CoerceResponse": {
         "type": "object",
@@ -691,6 +709,24 @@
           },
           "echoed": {
             "$ref": "#/components/schemas/CoerceBody"
+          }
+        },
+        "required": [
+          "ok",
+          "echoed"
+        ]
+      },
+      "CoerceResponseOutput": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "echoed": {
+            "$ref": "#/components/schemas/CoerceBodyOutput"
           }
         },
         "required": [
@@ -6417,7 +6453,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CoerceResponse"
+                  "$ref": "#/components/schemas/CoerceResponseOutput"
                 }
               }
             }

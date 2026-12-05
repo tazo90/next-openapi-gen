@@ -675,6 +675,35 @@ export interface AudioInterface {
 In both cases, the component is registered as `Audio` and cross-type references resolve correctly
 to `#/components/schemas/Audio`.
 
+### Zod — request and response shapes
+
+A Zod schema can accept a different value than it produces. A field with `.default()` or
+`.prefault()` may be left out of a request but is always present after parsing, and a
+`.pipe()` or `z.coerce` schema can accept one type and return another. The generator follows
+Zod's own `z.toJSONSchema(schema, { io: "input" | "output" })`:
+
+- Request bodies, query, path, header and cookie parameters use the **input** shape: a
+  defaulted field is not `required`.
+- Responses use the **output** shape: a defaulted field is `required`, including
+  `.optional().default(x)`. `.default(x).optional()` stays optional.
+
+When the two shapes of a schema are the same, it stays one component. When they differ, the
+schema's name holds the input shape and `<Name>Output` holds the output shape:
+
+```ts
+export const SettingsSchema = z.object({
+  theme: z.string().default("light"),
+  locale: z.string(),
+});
+// components.schemas.SettingsSchema        → required: ["locale"]           (request bodies)
+// components.schemas.SettingsSchemaOutput  → required: ["theme", "locale"]  (responses)
+```
+
+The split follows the schema, not where it is used, so adding a request body later never
+renames a response component. A response-only schema whose shapes differ is therefore
+referenced as `<Name>Output`. A schema that references a split schema, or extends one, is
+split the same way, and `.meta({ id })` and `z.infer` type alias names get the same suffix.
+
 ## Excluding internal schemas from components
 
 Inline Zod or TypeScript schemas used only as route-internal implementation details (path/query param

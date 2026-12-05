@@ -33,6 +33,7 @@ import { processImports } from "./import-processor.js";
 import {
   escapeRegExp,
   extractDescriptionFromArguments,
+  getPropertyOptionality,
   hasOptionalMethod,
   isOptionalCall,
   isOptionalUnionCall,
@@ -60,6 +61,13 @@ type ZodConverterFileAccess = Pick<
 >;
 
 const defaultFileAccess: ZodConverterFileAccess = fs;
+
+/** Content types that describe a value sent to the API, converted with input semantics. */
+const INPUT_CONTENT_TYPES: ContentType[] = ["body", "params", "pathParams"];
+
+function isOutputContentType(contentType: ContentType): boolean {
+  return contentType === "response" || contentType === "";
+}
 
 const SUPPORTED_ZOD_HELPERS = new Set([
   "any",
@@ -293,7 +301,20 @@ export class ZodSchemaConverter {
   private readonly performanceProfile: GenerationPerformanceProfile | undefined;
   private readonly runtimeState: SharedZodGenerationRuntime | undefined;
   private hasPreScanned = false;
-  private currentSchemaUsedRuntimeExport = false;
+  /**
+   * Set while converting a schema whose input (request) and output (response) shapes
+   * may differ: a `.default()` field, a runtime-exported `.pipe()`/coerce, or a reference
+   * to another schema like that. Such a schema is converted once per direction.
+   */
+  private currentSchemaDependsOnDirection = false;
+  /** How many named-schema conversions are on the stack. */
+  private namedConversionDepth = 0;
+  /** Schemas whose missing direction is being converted right now. */
+  private readonly completingDirections = new Set<string>();
+  /** Stored name of a direction-sensitive schema -> the variable that declares it. */
+  schemaSourceNames: Map<string, string> = new Map();
+  /** Components copied under a `z.infer` type alias name for a direction-split schema. */
+  typeAliasComponentNames: Set<string> = new Set();
   /** Shared symbol resolver — replaces ad-hoc per-call AST traversals. */
   readonly symbolResolver: SymbolResolver;
 
@@ -328,6 +349,8 @@ export class ZodSchemaConverter {
       this.metaIdSchemaNames = runtimeState.metaIdSchemaNames;
       this.internalSchemaNames = runtimeState.internalSchemaNames;
       this.variantSensitiveSchemaNames = runtimeState.variantSensitiveSchemaNames;
+      this.schemaSourceNames = runtimeState.schemaSourceNames;
+      this.typeAliasComponentNames = runtimeState.typeAliasComponentNames;
       this.typeToSchemaMapping = runtimeState.typeToSchemaMapping;
       this.hasPreScanned = runtimeState.preScanned;
     }
@@ -340,6 +363,24 @@ export class ZodSchemaConverter {
   convertZodSchemaToOpenApi(
     schemaName: string,
     contentType: ContentType = this.currentContentType,
+  ): OpenApiSchema | null {
+    // A nested schema conversion tracks its own direction dependence; the requesting
+    // schema depends on direction too when the nested one does.
+    const outerDependsOnDirection = this.currentSchemaDependsOnDirection;
+    this.currentSchemaDependsOnDirection = false;
+    try {
+      return this.convertNamedZodSchema(schemaName, contentType);
+    } finally {
+      this.currentSchemaDependsOnDirection = outerDependsOnDirection;
+      if (this.isDirectionSensitive(schemaName)) {
+        this.markDependsOnDirection();
+      }
+    }
+  }
+
+  private convertNamedZodSchema(
+    schemaName: string,
+    contentType: ContentType,
   ): OpenApiSchema | null {
     const conversionStartedAt = performance.now();
     this.currentContentType = contentType || "response";
@@ -474,6 +515,10 @@ export class ZodSchemaConverter {
       return;
     }
 
+    if (this.applyDirectionalTypeAliasComponent(requestedSchemaName, resolvedSchemaName)) {
+      return;
+    }
+
     const resolvedReference = this.getSchemaReferenceName(
       resolvedSchemaName,
       this.currentContentType,
@@ -494,10 +539,112 @@ export class ZodSchemaConverter {
     );
   }
 
+  /**
+   * A type alias (`type Settings = z.infer<typeof settingsSchema>`) of a schema whose
+   * input and output differ gets the same split as the schema: `Settings` for requests
+   * and `SettingsOutput` for responses.
+   */
+  private applyDirectionalTypeAliasComponent(
+    requestedSchemaName: string,
+    resolvedSchemaName: string,
+  ): boolean {
+    if (!this.isDirectionSensitive(resolvedSchemaName)) {
+      return false;
+    }
+
+    const inputReference = this.getSchemaReferenceName(resolvedSchemaName, "body");
+    const outputReference = this.getSchemaReferenceName(resolvedSchemaName, "response");
+    if (inputReference === outputReference) {
+      return false;
+    }
+
+    const isMetaIdAlias = this.metaIdSchemaNames.has(requestedSchemaName);
+    const variants: Array<[ContentType[], string, string]> = [
+      [INPUT_CONTENT_TYPES, requestedSchemaName, inputReference],
+      [["response"], `${requestedSchemaName}Output`, outputReference],
+    ];
+    for (const [contentTypes, aliasName, reference] of variants) {
+      let target = reference;
+      if (
+        !isMetaIdAlias &&
+        this.zodSchemas[reference] &&
+        (!this.zodSchemas[aliasName] || this.typeAliasComponentNames.has(aliasName))
+      ) {
+        this.zodSchemas[aliasName] = this.zodSchemas[reference];
+        this.typeAliasComponentNames.add(aliasName);
+        target = aliasName;
+      }
+      for (const contentType of contentTypes) {
+        this.schemaVariantRefs.set(this.getVariantKey(requestedSchemaName, contentType), target);
+      }
+    }
+    return true;
+  }
+
+  private isDirectionSensitive(schemaName: string): boolean {
+    return this.variantSensitiveSchemaNames.has(this.resolveStoredSchemaName(schemaName));
+  }
+
+  /** Mark the schema being converted as depending on direction, if one is. */
+  private markDependsOnDirection(): void {
+    if (this.processingSchemas.size > 0) {
+      this.currentSchemaDependsOnDirection = true;
+    }
+  }
+
+  /**
+   * Convert a direction-sensitive schema for `contentType` if it has not been yet, so a
+   * `$ref` to it is final when it is written. `Name` holds the input shape and
+   * `NameOutput` the output shape when the two differ, otherwise both use `Name`. An
+   * input reference is always `Name`, but an output reference needs the input side too:
+   * only then is it known whether the two differ.
+   */
+  private completeDirectionVariants(schemaName: string, contentType: ContentType): void {
+    const storedName = this.resolveStoredSchemaName(schemaName);
+    if (
+      !this.variantSensitiveSchemaNames.has(storedName) ||
+      this.processingSchemas.has(schemaName) ||
+      this.processingSchemas.has(storedName) ||
+      this.completingDirections.has(storedName)
+    ) {
+      return;
+    }
+
+    // Input first: converting it can drop an output variant stored before it.
+    const wanted: ContentType[] = isOutputContentType(contentType)
+      ? ["body", "response"]
+      : [contentType];
+    const isMissing = (wantedType: ContentType) =>
+      !this.schemaVariantRefs.has(this.getVariantKey(storedName, wantedType));
+    if (!wanted.some(isMissing)) {
+      return;
+    }
+
+    const sourceName = this.schemaSourceNames.get(storedName) ?? schemaName;
+    const previousContentType = this.currentContentType;
+    this.completingDirections.add(storedName);
+    try {
+      for (const wantedType of wanted) {
+        if (isMissing(wantedType)) {
+          this.forgetFileVisits(wantedType, [storedName, sourceName]);
+          this.convertZodSchemaToOpenApi(sourceName, wantedType);
+        }
+      }
+    } finally {
+      this.currentContentType = previousContentType;
+      this.completingDirections.delete(storedName);
+    }
+  }
+
   public getSchemaReferenceName(
     schemaName: string,
     contentType: ContentType = this.currentContentType,
   ): string {
+    if (this.isDirectionSensitive(schemaName)) {
+      this.completeDirectionVariants(schemaName, contentType);
+      this.markDependsOnDirection();
+    }
+
     // Check alias variant ref first (set by convertZodSchemaToOpenApi for mapped types)
     const aliasRef = this.schemaVariantRefs.get(this.getVariantKey(schemaName, contentType));
     if (aliasRef) {
@@ -530,6 +677,9 @@ export class ZodSchemaConverter {
     allowBaseFallback: boolean = true,
   ): OpenApiSchema | null {
     const normalizedName = this.resolveStoredSchemaName(schemaName);
+    if (allowBaseFallback && this.variantSensitiveSchemaNames.has(normalizedName)) {
+      this.markDependsOnDirection();
+    }
     const explicitReferenceName = this.schemaVariantRefs.get(
       this.getVariantKey(normalizedName, contentType),
     );
@@ -549,10 +699,13 @@ export class ZodSchemaConverter {
     contentType: ContentType = this.currentContentType,
   ): string {
     const normalizedName = this.resolveStoredSchemaName(schemaName);
-    const schemaUsesRuntimeExport = this.currentSchemaUsedRuntimeExport;
-    this.currentSchemaUsedRuntimeExport = false;
-    if (schemaUsesRuntimeExport) {
+    const dependsOnDirection = this.currentSchemaDependsOnDirection;
+    this.currentSchemaDependsOnDirection = false;
+    if (dependsOnDirection) {
       this.variantSensitiveSchemaNames.add(normalizedName);
+      if (!this.schemaSourceNames.has(normalizedName)) {
+        this.schemaSourceNames.set(normalizedName, schemaName);
+      }
     }
     const variantKey = this.getVariantKey(normalizedName, contentType);
     const existingBaseSchema = this.zodSchemas[normalizedName];
@@ -578,6 +731,19 @@ export class ZodSchemaConverter {
       return outputName;
     }
 
+    // The base holds an output shape that no reference uses yet: a response reference
+    // converts the input side first (see completeDirectionVariants). Give the base to
+    // the input shape and let a later response request convert the output again.
+    const hasInputVariant = INPUT_CONTENT_TYPES.some((inputType) =>
+      this.schemaVariantRefs.has(this.getVariantKey(normalizedName, inputType)),
+    );
+    if (!hasInputVariant && this.variantSensitiveSchemaNames.has(normalizedName)) {
+      this.zodSchemas[normalizedName] = schema;
+      this.forgetOutputConversion(normalizedName, schemaName);
+      this.schemaVariantRefs.set(variantKey, normalizedName);
+      return normalizedName;
+    }
+
     const outputName = `${normalizedName}Output`;
     this.zodSchemas[outputName] = existingBaseSchema;
     this.zodSchemas[normalizedName] = schema;
@@ -587,6 +753,31 @@ export class ZodSchemaConverter {
     this.schemaVariantRefs.set(this.getVariantKey(normalizedName, "pathParams"), normalizedName);
     this.schemaVariantRefs.set(variantKey, normalizedName);
     return normalizedName;
+  }
+
+  private forgetOutputConversion(storedName: string, declarationName: string): void {
+    for (const contentType of ["response", ""] as const) {
+      this.schemaVariantRefs.delete(this.getVariantKey(storedName, contentType));
+    }
+    this.forgetFileVisits("response", [storedName, declarationName]);
+  }
+
+  /** Let `processFileForZodSchema` look for these schemas again in this direction. */
+  private forgetFileVisits(contentType: ContentType, schemaNames: string[]): void {
+    const visitSuffixes = schemaNames.map((name) => `|${name}|${contentType}`);
+    for (const visitKey of this.processedFileSchemaPairs) {
+      if (visitSuffixes.some((suffix) => visitKey.endsWith(suffix))) {
+        this.processedFileSchemaPairs.delete(visitKey);
+      }
+    }
+  }
+
+  /** The stored shape of a named schema for the current direction, to inline it. */
+  getStoredSchemaForCurrentDirection(schemaName: string): OpenApiSchema | null {
+    if (this.isDirectionSensitive(schemaName)) {
+      this.completeDirectionVariants(schemaName, this.currentContentType);
+    }
+    return this.getStoredSchema(schemaName);
   }
 
   private registerCommonVariantRefs(schemaName: string): void {
@@ -702,11 +893,13 @@ export class ZodSchemaConverter {
       return;
     }
     this.processedFileSchemaPairs.add(visitKey);
+    // A `.meta({ id })` schema is stored under its id but declared under its variable.
+    const declarationName = this.schemaSourceNames.get(schemaName) ?? schemaName;
 
     try {
       const content = this.fileAccess.readFileSync(filePath, "utf-8");
 
-      if (!this.fileMayDefineSchema(filePath, content, schemaName)) {
+      if (!this.fileMayDefineSchema(filePath, content, declarationName)) {
         return;
       }
 
@@ -759,7 +952,7 @@ export class ZodSchemaConverter {
             path.node.declaration.declarations.forEach((declaration: t.VariableDeclarator) => {
               if (
                 t.isIdentifier(declaration.id) &&
-                declaration.id.name === schemaName &&
+                declaration.id.name === declarationName &&
                 declaration.init
               ) {
                 // Check if this is a drizzle-zod helper function
@@ -828,13 +1021,17 @@ export class ZodSchemaConverter {
         // For const SchemaName = z.object({...})
         VariableDeclarator: (path: NodePath<t.VariableDeclarator>) => {
           if (shouldSkip(path)) return;
-          if (t.isIdentifier(path.node.id) && path.node.id.name === schemaName && path.node.init) {
+          if (
+            t.isIdentifier(path.node.id) &&
+            path.node.id.name === declarationName &&
+            path.node.init
+          ) {
             // A Zod schema, or one derived from another (`base.extend(...)`), which
             // can carry its own `.meta({ id })` too.
             const schema = this.processZodNode(path.node.init);
             const overrideId = this.extractMetaIdFromNode(path.node.init);
             if (overrideId) {
-              this.applyMetaIdOverride(schemaName, schema, overrideId, filePath);
+              this.applyMetaIdOverride(declarationName, schema, overrideId, filePath);
             } else {
               this.storeResolvedSchema(schemaName, schema);
             }
@@ -1343,11 +1540,15 @@ export class ZodSchemaConverter {
     if (!t.isCallExpression(node)) {
       return false;
     }
-    return (
-      this.isOptional(node) ||
-      this.hasOptionalMethod(node) ||
-      isOptionalUnionCall(node, this.getCurrentZodLocalName())
-    );
+    const zodLocalName = this.getCurrentZodLocalName();
+    if (isOptionalUnionCall(node, zodLocalName)) {
+      return true;
+    }
+    const optionality = getPropertyOptionality(node, zodLocalName);
+    if (optionality.input !== optionality.output) {
+      this.currentSchemaDependsOnDirection = true;
+    }
+    return isOutputContentType(this.currentContentType) ? optionality.output : optionality.input;
   }
 
   private isZodLocalName(name: string | undefined): boolean {
@@ -2039,6 +2240,10 @@ export class ZodSchemaConverter {
       return;
     }
 
+    // The base component name holds a schema's input shape, so preprocessing converts
+    // with input semantics; a response reference converts the output side on demand.
+    const requestingContentType = this.currentContentType;
+    this.currentContentType = "body";
     measurePerformance(this.performanceProfile, "zodPreprocessMs", () => {
       try {
         const ast = this.getParsedFile(filePath, content);
@@ -2152,6 +2357,8 @@ export class ZodSchemaConverter {
         });
       } catch (error) {
         logger.error(`Error pre-processing file ${filePath}: ${error}`);
+      } finally {
+        this.currentContentType = requestingContentType;
       }
     });
   }
@@ -2177,10 +2384,21 @@ export class ZodSchemaConverter {
     filePath: string,
   ): void {
     const finalName = overrideId && overrideId !== schemaName ? overrideId : schemaName;
-    const schemaUsesRuntimeExport = this.currentSchemaUsedRuntimeExport;
-    this.currentSchemaUsedRuntimeExport = false;
-    if (schemaUsesRuntimeExport) {
+    // The other direction of a schema already stored for one direction.
+    if (
+      this.zodSchemas[finalName] &&
+      this.variantSensitiveSchemaNames.has(finalName) &&
+      this.schemaSourceNames.get(finalName) === schemaName &&
+      !this.schemaVariantRefs.has(this.getVariantKey(finalName, this.currentContentType))
+    ) {
+      this.storeResolvedSchema(finalName, schema);
+      return;
+    }
+    const dependsOnDirection = this.currentSchemaDependsOnDirection;
+    this.currentSchemaDependsOnDirection = false;
+    if (dependsOnDirection) {
       this.variantSensitiveSchemaNames.add(finalName);
+      this.schemaSourceNames.set(finalName, schemaName);
     }
     this.indexSchemaName(schemaName, filePath);
     if (finalName !== schemaName) {

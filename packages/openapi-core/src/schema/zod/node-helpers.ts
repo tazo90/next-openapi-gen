@@ -549,6 +549,54 @@ export function hasOptionalMethod(node: t.CallExpression, zodLocalName: string =
   return false;
 }
 
+const OPTIONAL_WRAPPER_METHODS = new Set(["optional", "exactOptional", "nullish"]);
+const DEFAULT_WRAPPER_METHODS = new Set(["default", "prefault"]);
+const DEFAULT_FUNCTIONAL_WRAPPERS = new Set(["_default", "prefault"]);
+
+/**
+ * Whether an object property may be missing on input (a request) and on output (a
+ * parsed value, such as a response). `.default()` and `.prefault()` make a key optional
+ * on input but always present on output, so the outermost of an optional wrapper and a
+ * default wrapper decides the output side: `.optional().default(1)` is required on
+ * output, `.default(1).optional()` is not. This matches Zod's `z.toJSONSchema(schema,
+ * { io })`.
+ */
+export function getPropertyOptionality(
+  node: t.Node,
+  zodLocalName: string = "z",
+): { input: boolean; output: boolean } {
+  let current: t.Node | undefined = node;
+  let input = false;
+  let output: boolean | undefined;
+
+  while (t.isCallExpression(current) && t.isMemberExpression(current.callee)) {
+    const callee: t.MemberExpression = current.callee;
+    if (!t.isIdentifier(callee.property)) {
+      break;
+    }
+    const methodName: string = callee.property.name;
+    const isFunctional: boolean =
+      t.isIdentifier(callee.object) && isZodLocalBinding(callee.object.name, zodLocalName);
+    const isOptionalWrapper = OPTIONAL_WRAPPER_METHODS.has(methodName);
+    const isDefaultWrapper = isFunctional
+      ? DEFAULT_FUNCTIONAL_WRAPPERS.has(methodName)
+      : DEFAULT_WRAPPER_METHODS.has(methodName);
+
+    if (isOptionalWrapper || isDefaultWrapper) {
+      input = true;
+      output ??= isOptionalWrapper;
+      if (isOptionalWrapper) {
+        // Nothing further inward can make the key required again.
+        break;
+      }
+    }
+
+    current = isFunctional ? current.arguments[0] : callee.object;
+  }
+
+  return { input, output: output ?? false };
+}
+
 export function isOptionalCall(node: t.CallExpression, zodLocalName: string = "z"): boolean {
   if (
     isZodFunctionalWrapper(node, "optional", zodLocalName) ||

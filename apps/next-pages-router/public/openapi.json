@@ -52,7 +52,6 @@
         "required": [
           "name",
           "price",
-          "stock",
           "category"
         ]
       },
