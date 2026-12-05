@@ -14,6 +14,7 @@ import { parseTypeScriptFile } from "../../shared/parse-typescript.js";
 import { SymbolResolver } from "../../shared/symbol-resolver.js";
 import type {
   ContentType,
+  JsonValue,
   OpenAPIDefinition,
   OpenApiExampleMap,
   OpenApiSchemaLike,
@@ -1166,12 +1167,12 @@ export class SchemaProcessor {
   }
 
   /**
-   * Generate example values based on parameter type and name
+   * Generate an example that the parameter's schema accepts, or `undefined` when none can be derived
    */
   public getExampleForParam(
     paramName: string,
     typeOrSchema: string | OpenApiSchemaLike = "string",
-  ): any {
+  ): JsonValue | undefined {
     return getExampleForParam(paramName, typeOrSchema);
   }
 

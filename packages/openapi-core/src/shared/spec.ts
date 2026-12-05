@@ -1,10 +1,13 @@
 import { getPathItemOperations } from "../openapi/path-item.js";
+import type { SchemaRefResolver } from "../schema/typescript/helpers.js";
+import { getExampleForParam } from "../schema/typescript/helpers.js";
 import type {
   JsonValue,
   OpenApiDocument,
   OpenApiExampleMap,
   OpenApiParameter,
   OpenApiReference,
+  OpenApiSchemaLike,
 } from "./types.js";
 
 export function applyParameterExamples(
@@ -66,40 +69,77 @@ export function cleanSpec(spec: OpenApiDocument): OpenApiDocument {
     delete newSpec[internalKey];
   }
 
-  // Process paths to ensure good examples for path parameters
+  // Give a parameter an example when it has none yet: every path parameter, and any
+  // parameter whose schema is a `$ref`, which only resolves once the components exist.
+  // An example is only added when the parameter's schema accepts it.
   if (newSpec.paths) {
+    const resolveRef = createComponentSchemaResolver(newSpec);
+
     Object.keys(newSpec.paths).forEach((path) => {
       const pathDefinition = newSpec.paths?.[path];
       if (!pathDefinition) {
         return;
       }
 
-      // Check if path contains parameters
-      if (path.includes("{") && path.includes("}")) {
-        for (const [, operation] of getPathItemOperations(pathDefinition)) {
-          if (!operation.parameters) {
-            continue;
+      for (const [, operation] of getPathItemOperations(pathDefinition)) {
+        if (!operation.parameters) {
+          continue;
+        }
+
+        operation.parameters.forEach((param) => {
+          if (
+            !isParameterObject(param) ||
+            param.example !== undefined ||
+            param.examples !== undefined ||
+            param.content !== undefined
+          ) {
+            return;
           }
 
-          operation.parameters.forEach((param) => {
-            if (!isParameterObject(param) || param.in !== "path" || param.example) {
-              return;
-            }
+          if (param.in !== "path" && !referencesComponent(param.schema)) {
+            return;
+          }
 
-            if (param.name === "id" || param.name.endsWith("Id")) {
-              param.example = 123;
-            } else if (param.name === "slug") {
-              param.example = "example-slug";
-            } else {
-              param.example = "example";
-            }
-          });
-        }
+          const example = getExampleForParam(param.name, param.schema ?? "string", resolveRef);
+          if (example !== undefined) {
+            param.example = example;
+          }
+        });
       }
     });
   }
 
   return newSpec;
+}
+
+function createComponentSchemaResolver(spec: OpenApiDocument): SchemaRefResolver {
+  const prefix = "#/components/schemas/";
+  return (ref) => {
+    if (!ref.startsWith(prefix)) {
+      return undefined;
+    }
+
+    const name = ref.slice(prefix.length).replaceAll("~1", "/").replaceAll("~0", "~");
+    return spec.components?.schemas?.[name];
+  };
+}
+
+function referencesComponent(schema: OpenApiSchemaLike | undefined): boolean {
+  if (!schema) {
+    return false;
+  }
+
+  if (typeof schema.$ref === "string") {
+    return true;
+  }
+
+  if (typeof schema.items === "object" && referencesComponent(schema.items)) {
+    return true;
+  }
+
+  return [schema.allOf, schema.anyOf, schema.oneOf].some(
+    (branches) => Array.isArray(branches) && branches.some(referencesComponent),
+  );
 }
 
 const INTERNAL_OPENAPI_CONFIG_KEYS = [
