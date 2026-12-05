@@ -41,6 +41,17 @@ describe("Zod features › enums", () => {
     });
   });
 
+  it(".exclude() and .extract() narrow the enum values", () => {
+    expect(convert('z.enum(["draft", "sent", "paid"]).exclude(["draft"])', roots)).toEqual({
+      type: "string",
+      enum: ["sent", "paid"],
+    });
+    expect(convert('z.enum(["draft", "sent", "paid"]).extract(["sent", "paid"])', roots)).toEqual({
+      type: "string",
+      enum: ["sent", "paid"],
+    });
+  });
+
   it("enum chained with describe() keeps the values", () => {
     const schema = convert('z.enum(["a", "b"]).describe("Letters")', roots);
     expect(schema).toMatchObject({

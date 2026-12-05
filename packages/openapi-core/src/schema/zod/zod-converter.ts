@@ -155,6 +155,15 @@ const SUPPORTED_ZOD_HELPERS = new Set([
   "xid",
 ]);
 
+/** The static key of `a.b` / `a["b"]` / `a[0]`, or undefined for a dynamic one. */
+function memberKey(node: t.MemberExpression): string | number | undefined {
+  if (!node.computed) return t.isIdentifier(node.property) ? node.property.name : undefined;
+  if (t.isStringLiteral(node.property) || t.isNumericLiteral(node.property)) {
+    return node.property.value;
+  }
+  return undefined;
+}
+
 const SUPPORTED_ZOD_CHAIN_METHODS = new Set([
   "and",
   "base64",
@@ -180,8 +189,12 @@ const SUPPORTED_ZOD_CHAIN_METHODS = new Set([
   "emoji",
   "endsWith",
   "exactOptional",
+  "exclude",
   "extend",
+  "extract",
   "finite",
+  "gt",
+  "gte",
   "guid",
   "hash",
   "hex",
@@ -196,6 +209,8 @@ const SUPPORTED_ZOD_CHAIN_METHODS = new Set([
   "keyof",
   "ksuid",
   "length",
+  "lt",
+  "lte",
   "max",
   "maxSize",
   "merge",
@@ -1072,6 +1087,7 @@ export class ZodSchemaConverter {
         $ref: `#/components/schemas/${this.getSchemaReferenceName(schemaName)}`,
       }),
       resolveEnumValues: (name: string) => this.resolveEnumValues(name),
+      resolveEnumExpression: (node: t.Expression) => this.resolveEnumExpression(node),
       resolveLiteralValue: (name: string) => this.resolveLiteralValue(name),
       resolveConstArrayValues: (name: string) => this.resolveConstArrayValues(name),
       resolveObjectSchemaNode: (name: string) => this.resolveObjectSchemaNode(name),
@@ -1325,6 +1341,86 @@ export class ZodSchemaConverter {
     if (!this.currentFilePath || !this.currentAST) return null;
     this.symbolResolver.primeAST(this.currentFilePath, this.currentAST);
     return this.symbolResolver.resolveEnumValues(this.currentFilePath, name);
+  }
+
+  /**
+   * Enum values written as an expression: `X.options` of another Zod enum, or
+   * `Object.keys(X)` / `Object.values(X)` of a const object.
+   */
+  private resolveEnumExpression(node: t.Expression): (string | number)[] | null {
+    const expression = this.unwrapTypeAssertion(node);
+
+    if (t.isMemberExpression(expression) && memberKey(expression) === "options") {
+      const values = this.resolveSchemaRef(this.processZodNode(expression.object)).enum;
+      const isLiteralList =
+        Array.isArray(values) &&
+        values.length > 0 &&
+        values.every((value) => typeof value === "string" || typeof value === "number");
+      return isLiteralList ? values : null;
+    }
+
+    if (
+      t.isCallExpression(expression) &&
+      t.isMemberExpression(expression.callee) &&
+      t.isIdentifier(expression.callee.object, { name: "Object" }) &&
+      expression.arguments.length === 1 &&
+      t.isIdentifier(expression.arguments[0])
+    ) {
+      const objectName = expression.arguments[0].name;
+      const method = memberKey(expression.callee);
+      if (method === "values") return this.resolveEnumValues(objectName);
+      if (method !== "keys") return null;
+
+      const object = this.resolveConstObjectNode(objectName);
+      if (!object) return null;
+      const keys: string[] = [];
+      for (const property of object.properties) {
+        if (!t.isObjectProperty(property) || property.computed) return null;
+        if (t.isIdentifier(property.key)) keys.push(property.key.name);
+        else if (t.isStringLiteral(property.key) || t.isNumericLiteral(property.key)) {
+          keys.push(String(property.key.value));
+        } else return null;
+      }
+      return keys.length > 0 ? keys : null;
+    }
+
+    return null;
+  }
+
+  /**
+   * A schema reached through a member of another schema: `X.shape.key`, `X.options[0]`
+   * (a union or discriminated-union branch, or one enum value) and `X.element`.
+   * Returns null when the member cannot be followed.
+   */
+  resolveSchemaMember(node: t.MemberExpression): OpenApiSchema | null {
+    const key = memberKey(node);
+    if (key === undefined) return null;
+
+    if (key === "element") {
+      const owner = this.resolveSchemaRef(this.processZodNode(node.object));
+      return owner.type === "array" && owner.items && typeof owner.items === "object"
+        ? structuredClone(owner.items)
+        : null;
+    }
+
+    if (!t.isMemberExpression(node.object)) return null;
+    const ownerKey = memberKey(node.object);
+    if (ownerKey !== "shape" && ownerKey !== "options") return null;
+
+    const owner = this.resolveSchemaRef(this.processZodNode(node.object.object));
+    if (ownerKey === "shape") {
+      const property = typeof key === "string" ? owner.properties?.[key] : undefined;
+      return property ? structuredClone(property) : null;
+    }
+
+    if (typeof key !== "number") return null;
+    const branch = (owner.oneOf ?? owner.anyOf)?.[key];
+    if (branch) return structuredClone(this.resolveSchemaRef(branch));
+    const value = owner.enum?.[key];
+    if (typeof value === "string" || typeof value === "number") {
+      return { type: owner.type ?? typeof value, enum: [value] };
+    }
+    return null;
   }
 
   /** Resolve an identifier referring to a mask literal (`{ id: true, name: true }`). */
@@ -1621,7 +1717,13 @@ export class ZodSchemaConverter {
     if (t.isTSAsExpression(node) || t.isTSSatisfiesExpression(node)) {
       return this.extractStaticJsonValue(node.expression);
     }
-    if (t.isIdentifier(node) || t.isTemplateLiteral(node) || t.isBinaryExpression(node)) {
+    if (
+      t.isIdentifier(node) ||
+      t.isTemplateLiteral(node) ||
+      t.isBinaryExpression(node) ||
+      t.isUnaryExpression(node) ||
+      t.isMemberExpression(node)
+    ) {
       const value = this.evaluateStaticExpression(node);
       if (value !== undefined) return value;
     }

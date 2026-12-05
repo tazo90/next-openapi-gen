@@ -24,6 +24,8 @@ export type PrimitiveHelperContext = {
   ensureSchema: (schemaName: string) => void;
   getReferenceSchema: (schemaName: string) => OpenApiSchema;
   resolveEnumValues?: (name: string) => (string | number)[] | null;
+  /** Values of `X.options` (another Zod enum) or `Object.keys(X)` / `Object.values(X)`. */
+  resolveEnumExpression?: (node: t.Expression) => (string | number)[] | null;
   /** Resolve an identifier referring to a simple `const x = ...` literal. */
   resolveLiteralValue?: (name: string) => string | number | boolean | null | undefined;
   /** Resolve an identifier referring to a `const x = [..] as const` literal array. */
@@ -74,12 +76,22 @@ function readEnumArrayValues(
   for (const element of array.elements) {
     if (t.isStringLiteral(element) || t.isNumericLiteral(element)) {
       values.push(element.value);
+    } else if (t.isIdentifier(element)) {
+      const value = context.resolveLiteralValue?.(element.name);
+      if (typeof value !== "string" && typeof value !== "number") {
+        return { unresolved: element.name };
+      }
+      values.push(value);
     } else if (t.isSpreadElement(element) && t.isIdentifier(element.argument)) {
       const spread = context.resolveEnumValues?.(element.argument.name);
       if (!spread) return { unresolved: element.argument.name };
       values.push(...spread);
+    } else if (t.isSpreadElement(element)) {
+      const spread = context.resolveEnumExpression?.(element.argument);
+      if (!spread) return { unresolved: undefined };
+      values.push(...spread);
     } else {
-      return { unresolved: element && t.isIdentifier(element) ? element.name : undefined };
+      return { unresolved: undefined };
     }
   }
   return { values };
@@ -318,6 +330,17 @@ export function processZodTuple(
   const tupleItems = arrayExpr.elements
     .filter(isProcessableZodNode)
     .map((element) => processNode(element));
+
+  // `z.tuple([a, b], rest)` — same open-ended shape as `z.tuple([a, b]).rest(rest)`.
+  const restArgument = node.arguments[1];
+  if (isProcessableZodNode(restArgument)) {
+    return {
+      type: "array",
+      prefixItems: tupleItems,
+      items: processNode(restArgument),
+      ...(tupleItems.length > 0 ? { minItems: tupleItems.length } : {}),
+    };
+  }
 
   return {
     type: "array",
@@ -823,8 +846,24 @@ export function processZodPrimitiveNode(
       break;
     }
     case "nativeEnum":
-    case "enum":
-      if (node.arguments.length > 0 && t.isArrayExpression(node.arguments[0])) {
+    case "enum": {
+      let enumArgument = node.arguments[0];
+      while (t.isTSAsExpression(enumArgument) || t.isTSSatisfiesExpression(enumArgument)) {
+        enumArgument = enumArgument.expression;
+      }
+      const expressionValues =
+        t.isMemberExpression(enumArgument) || t.isCallExpression(enumArgument)
+          ? context.resolveEnumExpression?.(enumArgument)
+          : undefined;
+      if (expressionValues && expressionValues.length > 0) {
+        schema = {
+          type: typeof expressionValues[0] === "number" ? "number" : "string",
+          enum: expressionValues,
+        };
+      } else if (t.isMemberExpression(enumArgument) || t.isCallExpression(enumArgument)) {
+        addUnresolvedEnumDiagnostic(context, zodType, undefined);
+        schema = { type: "string" };
+      } else if (node.arguments.length > 0 && t.isArrayExpression(node.arguments[0])) {
         const read = readEnumArrayValues(node.arguments[0], context);
         if ("values" in read && read.values.length > 0) {
           schema = {
@@ -872,6 +911,7 @@ export function processZodPrimitiveNode(
         schema = { type: "string" };
       }
       break;
+    }
     case "partialRecord":
     case "record": {
       // Zod 4: `z.record(keyType, valueType)` — keep propertyNames + additionalProperties.
