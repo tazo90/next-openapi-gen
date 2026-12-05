@@ -113,21 +113,44 @@ function getExportNodeMap(sourceFile: ts.SourceFile, ts: TypeScriptRuntime): Map
   }
 
   const exportNodes = new Map<string, ts.Node>();
+  const localNodes = new Map<string, ts.Node>();
   for (const statement of sourceFile.statements) {
-    if (
-      ts.isFunctionDeclaration(statement) &&
-      statement.name?.text &&
-      hasExportModifier(statement, ts)
-    ) {
-      exportNodes.set(statement.name.text, statement);
+    if (ts.isFunctionDeclaration(statement) && statement.name?.text) {
+      localNodes.set(statement.name.text, statement);
+      if (hasExportModifier(statement, ts)) {
+        exportNodes.set(statement.name.text, statement);
+      }
       continue;
     }
 
-    if (ts.isVariableStatement(statement) && hasExportModifier(statement, ts)) {
+    if (ts.isVariableStatement(statement)) {
+      const isExported = hasExportModifier(statement, ts);
       for (const declaration of statement.declarationList.declarations) {
         if (ts.isIdentifier(declaration.name)) {
-          exportNodes.set(declaration.name.text, declaration);
+          localNodes.set(declaration.name.text, declaration);
+          if (isExported) {
+            exportNodes.set(declaration.name.text, declaration);
+          }
         }
+      }
+    }
+  }
+
+  // `export { handler as GET }` points at a local declaration.
+  for (const statement of sourceFile.statements) {
+    if (
+      !ts.isExportDeclaration(statement) ||
+      statement.moduleSpecifier ||
+      !statement.exportClause ||
+      !ts.isNamedExports(statement.exportClause)
+    ) {
+      continue;
+    }
+
+    for (const element of statement.exportClause.elements) {
+      const localNode = localNodes.get((element.propertyName ?? element.name).text);
+      if (localNode) {
+        exportNodes.set(element.name.text, localNode);
       }
     }
   }
