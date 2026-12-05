@@ -364,6 +364,155 @@ export const EnvelopeSchema = createEnvelope({
     });
   });
 
+  describe("factory parameters", () => {
+    function danglingRefs(schemas: Record<string, unknown>): string[] {
+      const refs = JSON.stringify(schemas).matchAll(/"\$ref":"#\/components\/schemas\/([^"]+)"/g);
+      return [...refs].map(([, name]) => name).filter((name) => !(name in schemas));
+    }
+
+    function convertFile(source: string, schemaNames: string[]) {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "nxog-zod-factory-param-"));
+      roots.push(root);
+      fs.writeFileSync(
+        path.join(root, "schemas.ts"),
+        ['import { z } from "zod";', source].join("\n"),
+      );
+      const diagnostics = new DiagnosticsCollector();
+      const converter = new ZodSchemaConverter(root, undefined, undefined, diagnostics);
+      for (const schemaName of schemaNames) {
+        converter.convertZodSchemaToOpenApi(schemaName);
+      }
+      return { converter, diagnostics };
+    }
+
+    it("resolves a factory parameter that the factory uses through a local constant", () => {
+      const { converter, diagnostics } = convertFile(
+        [
+          "const wrapFor = (field: z.ZodTypeAny) => {",
+          "  const leaf = z.object({ field, values: z.array(z.string()) });",
+          "  return z.object({ leaf });",
+          "};",
+          "export const wrapSchema = wrapFor(z.string().min(1));",
+        ].join("\n"),
+        ["wrapSchema"],
+      );
+
+      expect(converter.zodSchemas).toEqual({
+        wrapSchema: {
+          type: "object",
+          properties: {
+            leaf: {
+              type: "object",
+              properties: {
+                field: { type: "string", minLength: 1 },
+                values: { type: "array", items: { type: "string" } },
+              },
+              required: ["field", "values"],
+            },
+          },
+          required: ["leaf"],
+        },
+      });
+      expect(diagnostics.getAll()).toEqual([]);
+    });
+
+    it("expands a factory that returns a recursive schema built in local constants", () => {
+      const { converter, diagnostics } = convertFile(
+        [
+          "const leafFor = function leafFor<T extends z.ZodType<string>>(field: T) {",
+          "  return z.object({ field, values: z.array(z.string()) });",
+          "};",
+          "const groupFor = function groupFor(field: z.ZodType<string>): z.ZodType<Group> {",
+          "  const leaf = leafFor(field);",
+          "  const group: z.ZodType<Group> = z.lazy(() =>",
+          "    z.object({ combinator: z.enum(['and', 'or']), rules: z.array(z.union([leaf, group])) }),",
+          "  );",
+          "  return group;",
+          "};",
+          "export const leafSchema = leafFor(z.string().min(1));",
+          "export const whereSchema = groupFor(z.string().max(80)).superRefine(() => {});",
+        ].join("\n"),
+        ["leafSchema", "whereSchema"],
+      );
+
+      expect(Object.keys(converter.zodSchemas).toSorted()).toEqual(["leafSchema", "whereSchema"]);
+      expect(converter.zodSchemas["leafSchema"]?.properties?.["field"]).toEqual({
+        type: "string",
+        minLength: 1,
+      });
+      expect(converter.zodSchemas["whereSchema"]).toMatchObject({
+        type: "object",
+        properties: {
+          combinator: { type: "string", enum: ["and", "or"] },
+          rules: {
+            type: "array",
+            items: {
+              anyOf: [
+                { type: "object", properties: { field: { type: "string", maxLength: 80 } } },
+                // The local refers to itself, which only a named component could express.
+                {},
+              ],
+            },
+          },
+        },
+      });
+      expect(danglingRefs(converter.zodSchemas)).toEqual([]);
+      expect(diagnostics.getAll()).toEqual([
+        expect.objectContaining({
+          code: "unresolved-zod-reference",
+          severity: "warning",
+          metadata: { name: "group" },
+        }),
+      ]);
+    });
+
+    it("substitutes a parameter inside z.lazy callbacks and type assertions", () => {
+      const { converter, diagnostics } = convertFile(
+        [
+          "const boxFor = (field: z.ZodTypeAny, limit: number) =>",
+          "  z.object({",
+          "    lazy: z.lazy(() => field),",
+          "    name: z.string().max(limit as number),",
+          "    list: z.array(z.string()).transform((field) => field.length),",
+          "  });",
+          "export const boxSchema = boxFor(z.email(), 40);",
+        ].join("\n"),
+        ["boxSchema"],
+      );
+
+      expect(converter.zodSchemas["boxSchema"]?.properties).toMatchObject({
+        lazy: { type: "string", format: "email" },
+        name: { type: "string", maxLength: 40 },
+        list: { type: "array", items: { type: "string" } },
+      });
+      expect(diagnostics.getAll()).toEqual([]);
+    });
+
+    it("emits an unconstrained schema and a warning for a parameter the call site omits", () => {
+      const { converter, diagnostics } = convertFile(
+        [
+          "const leafFor = (field?: z.ZodTypeAny) => z.object({ field, tags: z.array(field) });",
+          "export const leafSchema = leafFor();",
+        ].join("\n"),
+        ["leafSchema"],
+      );
+
+      expect(converter.zodSchemas["leafSchema"]).toEqual({
+        type: "object",
+        properties: { field: {}, tags: { type: "array", items: {} } },
+        required: ["field", "tags"],
+      });
+      expect(danglingRefs(converter.zodSchemas)).toEqual([]);
+      expect(diagnostics.getAll()).toEqual([
+        expect.objectContaining({
+          code: "unresolved-zod-reference",
+          severity: "warning",
+          metadata: { name: "field" },
+        }),
+      ]);
+    });
+  });
+
   it("supports Zod 4 top-level helpers and preserves the base schema through pipelines", () => {
     const converter = new ZodSchemaConverter(process.cwd());
 

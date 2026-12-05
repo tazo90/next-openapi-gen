@@ -828,7 +828,12 @@ export class ZodSchemaConverter {
         // For const SchemaName = z.object({...})
         VariableDeclarator: (path: NodePath<t.VariableDeclarator>) => {
           if (shouldSkip(path)) return;
-          if (t.isIdentifier(path.node.id) && path.node.id.name === schemaName && path.node.init) {
+          if (
+            t.isIdentifier(path.node.id) &&
+            path.node.id.name === schemaName &&
+            path.node.init &&
+            !usesFunctionParameter(path)
+          ) {
             // A Zod schema, or one derived from another (`base.extend(...)`), which
             // can carry its own `.meta({ id })` too.
             const schema = this.processZodNode(path.node.init);
@@ -957,6 +962,46 @@ export class ZodSchemaConverter {
     this.addUnknownZodDiagnostic("unknown-zod-method", methodName);
   }
 
+  /**
+   * A `$ref` to the named schema, converting the schema first when needed. A name that
+   * resolves to no schema gets an unconstrained schema and a warning instead, so the
+   * document never references a component that is not generated.
+   */
+  referenceSchemaByName(schemaName: string): OpenApiSchema {
+    if (!this.getStoredSchema(schemaName) && this.convertZodSchemaToOpenApi(schemaName) === null) {
+      this.reportUnresolvedSchemaReference(schemaName);
+      return {};
+    }
+
+    return { $ref: `#/components/schemas/${this.getSchemaReferenceName(schemaName)}` };
+  }
+
+  /**
+   * Reports a name used as a schema that resolves to no Zod schema, for example a
+   * factory parameter the call site did not supply. The caller emits an unconstrained
+   * schema in its place, so the document never references a missing component.
+   */
+  reportUnresolvedSchemaReference(schemaName: string): void {
+    logger.debug(`Could not resolve "${schemaName}" to a Zod schema; emitting {} instead.`);
+    if (!this.diagnostics) {
+      return;
+    }
+
+    const key = `unresolved-zod-reference:${this.currentFilePath ?? ""}:${schemaName}`;
+    if (this.emittedUnknownDiagnostics.has(key)) {
+      return;
+    }
+    this.emittedUnknownDiagnostics.add(key);
+
+    this.diagnostics.add({
+      code: "unresolved-zod-reference",
+      severity: "warning",
+      message: `"${schemaName}" does not resolve to a Zod schema, so it was emitted as an unconstrained schema ({}) instead of a reference to a missing component.`,
+      ...(this.currentFilePath ? { filePath: this.currentFilePath } : {}),
+      metadata: { name: schemaName },
+    });
+  }
+
   private addUnknownZodDiagnostic(code: "unknown-zod-helper" | "unknown-zod-method", name: string) {
     if (!this.diagnostics) {
       return;
@@ -994,10 +1039,7 @@ export class ZodSchemaConverter {
 
       // If the function returns an identifier, it's likely a reference to another schema
       if (t.isIdentifier(returnExpr)) {
-        const schemaName = returnExpr.name;
-
-        // Create a reference to the schema
-        return { $ref: `#/components/schemas/${this.getSchemaReferenceName(schemaName)}` };
+        return this.referenceSchemaByName(returnExpr.name);
       }
 
       // If the function returns a complex expression, try to process it
@@ -1232,14 +1274,7 @@ export class ZodSchemaConverter {
         // Check if the property value is an identifier (reference to another schema)
         if (t.isIdentifier(prop.value)) {
           const referencedSchemaName = prop.value.name;
-          // Try to find and convert the referenced schema
-          if (!this.getStoredSchema(referencedSchemaName)) {
-            this.convertZodSchemaToOpenApi(referencedSchemaName);
-          }
-          // Create a reference
-          properties[propName] = {
-            $ref: `#/components/schemas/${this.getSchemaReferenceName(referencedSchemaName)}`,
-          };
+          properties[propName] = this.referenceSchemaByName(referencedSchemaName);
           const referencedInit = this.resolveObjectSchemaNode(referencedSchemaName);
           if (!referencedInit || !this.isPropertyOptional(referencedInit)) {
             required.push(propName);
@@ -1259,15 +1294,10 @@ export class ZodSchemaConverter {
           t.isIdentifier(prop.value.arguments[0])
         ) {
           const itemSchemaName = prop.value.arguments[0].name;
-          // Try to find and convert the referenced schema
-          if (!this.getStoredSchema(itemSchemaName)) {
-            this.convertZodSchemaToOpenApi(itemSchemaName);
-          }
+          const itemSchema = this.referenceSchemaByName(itemSchemaName);
           // Process as array with reference
           const arraySchema = this.processZodNode(prop.value);
-          arraySchema.items = {
-            $ref: `#/components/schemas/${this.getSchemaReferenceName(itemSchemaName)}`,
-          };
+          arraySchema.items = itemSchema;
           properties[propName] = arraySchema;
 
           const isOptional = this.isPropertyOptional(prop.value);
@@ -2112,7 +2142,13 @@ export class ZodSchemaConverter {
           },
           // Also process non-exported const declarations
           VariableDeclaration: (path: NodePath<t.VariableDeclaration>) => {
-            path.node.declarations.forEach((declaration: t.VariableDeclarator) => {
+            path.get("declarations").forEach((declarationPath) => {
+              const declaration = declarationPath.node;
+              // A schema built from a function's parameter, such as a factory's
+              // `const leaf = z.object({ field })`, only has a shape at a call site.
+              if (usesFunctionParameter(declarationPath)) {
+                return;
+              }
               if (t.isIdentifier(declaration.id) && declaration.init) {
                 const schemaName = declaration.id.name;
                 if (this.isZodSchema(declaration.init)) {
@@ -2392,4 +2428,50 @@ function namedIdentifiers(node: t.Node): string | null {
     return names.length > 0 ? names.map((expression) => expression.name).join(", ") : null;
   }
   return null;
+}
+
+/**
+ * Whether a declaration's initializer reads a parameter of an enclosing function,
+ * directly or through another local declaration that does. Such a declaration has no
+ * shape of its own: a factory call site supplies it.
+ */
+function usesFunctionParameter(
+  path: NodePath<t.VariableDeclarator>,
+  seen: Set<t.Node> = new Set(),
+): boolean {
+  if (seen.has(path.node) || path.scope.path.isProgram()) {
+    return false;
+  }
+  seen.add(path.node);
+
+  const init = path.get("init");
+  if (!init.node) {
+    return false;
+  }
+
+  const readsParameter = (identifier: NodePath<t.Identifier>): boolean => {
+    const binding = identifier.scope.getBinding(identifier.node.name);
+    if (!binding) {
+      return false;
+    }
+    if (binding.kind === "param") {
+      return true;
+    }
+    return binding.path.isVariableDeclarator() && usesFunctionParameter(binding.path, seen);
+  };
+
+  if (init.isIdentifier()) {
+    return readsParameter(init);
+  }
+
+  let found = false;
+  init.traverse({
+    Identifier(identifier) {
+      if (!found && identifier.isReferencedIdentifier() && readsParameter(identifier)) {
+        found = true;
+        identifier.stop();
+      }
+    },
+  });
+  return found;
 }

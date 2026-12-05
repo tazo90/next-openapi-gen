@@ -45,6 +45,7 @@ export type ZodNodeHost = {
   processZodPrimitive: (node: t.CallExpression) => OpenApiSchema;
   processZodTuple: (node: t.CallExpression) => OpenApiSchema;
   processZodUnion: (node: t.CallExpression) => OpenApiSchema;
+  referenceSchemaByName: (schemaName: string) => OpenApiSchema;
   resolveImportPath: (currentFilePath: string, importSource: string) => string | null;
   runtimeExporter: {
     exportSchema: (
@@ -315,17 +316,11 @@ export function convertZodNode(converter: ZodNodeHost, node: t.Node): OpenApiSch
     );
   }
 
-  // Handle standalone identifier references (e.g., userSchema used directly)
+  // Handle standalone identifier references (e.g., userSchema used directly). A name
+  // that resolves to no schema, such as a factory parameter the call site did not
+  // supply, becomes an unconstrained schema rather than a $ref to a missing component.
   if (t.isIdentifier(node)) {
-    const schemaName = node.name;
-
-    // Try to find and process the referenced schema
-    if (!converter.getStoredSchema(schemaName)) {
-      converter.convertZodSchemaToOpenApi(schemaName);
-    }
-
-    // Return a reference to the schema
-    return { $ref: `#/components/schemas/${converter.getSchemaReferenceName(schemaName)}` };
+    return converter.referenceSchemaByName(node.name);
   }
 
   logger.debug("Unknown Zod schema node:", node);
