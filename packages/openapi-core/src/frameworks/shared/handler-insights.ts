@@ -21,10 +21,21 @@ export type HandlerInsights = {
   inferredResponses: InferredResponseDefinition[];
   handlerDiagnostics: NonNullable<DataTypes["diagnostics"]>;
   requiresTypeScriptChecker: boolean;
+  /**
+   * A `Response.json(payload)` payload whose shape only the TypeScript checker
+   * can describe (an identifier, call, or object literal with non-literal values).
+   */
+  payloadShapeNeedsChecker: boolean;
 };
 
 type HandlerInsightOptions = {
   hasPathParams?: boolean | undefined;
+  /**
+   * The HTTP method being documented when one handler serves several methods
+   * (Next.js pages router). Branches guarded by `req.method` for other methods
+   * are skipped.
+   */
+  method?: string | undefined;
 };
 
 export function applyHandlerInsightsToDataTypes(
@@ -70,16 +81,28 @@ export function collectHandlerInsights(
   const parsedSchemas: HandlerParsedSchemas = {};
   const inferredResponses: InferredResponseDefinition[] = [];
   let requiresTypeScriptChecker = false;
+  let payloadShapeNeedsChecker = false;
   const aliases = new Map<string, HandlerValueSource>();
   seedParameterAliases(functionLike, aliases, options);
+  const responseContext = getResponseContext(functionLike);
 
   const handleReturnExpression = (expression: t.Expression) => {
-    const inferredResponse = inferResponseFromExpression(expression);
+    const inferredResponse = inferResponseFromExpression(expression, responseContext);
     if (inferredResponse) {
       inferredResponses.push(inferredResponse);
     }
     if (requiresCheckerForExpression(expression)) {
       requiresTypeScriptChecker = true;
+    }
+    if (isResponseJsonWithOpaquePayload(expression)) {
+      payloadShapeNeedsChecker = true;
+    }
+  };
+
+  const handleStatement = (statement: t.Statement) => {
+    const inferredResponse = inferResponseFromStatement(statement, responseContext);
+    if (inferredResponse) {
+      inferredResponses.push(inferredResponse);
     }
   };
 
@@ -90,10 +113,11 @@ export function collectHandlerInsights(
     parsedSchemas,
     handleReturnExpression,
     options,
+    handleStatement,
   );
 
-  if (!t.isBlockStatement(functionLike.body) && requiresCheckerForExpression(functionLike.body)) {
-    requiresTypeScriptChecker = true;
+  if (!t.isBlockStatement(functionLike.body)) {
+    handleReturnExpression(functionLike.body);
   }
 
   if (
@@ -125,6 +149,7 @@ export function collectHandlerInsights(
     inferredResponses,
     handlerDiagnostics: buildHandlerDiagnostics(parsedSchemas),
     requiresTypeScriptChecker,
+    payloadShapeNeedsChecker: payloadShapeNeedsChecker && !parsedSchemas.streamResponse,
   };
 }
 
@@ -137,6 +162,7 @@ function emptyHandlerInsights(): HandlerInsights {
     inferredResponses: [],
     handlerDiagnostics: [],
     requiresTypeScriptChecker: false,
+    payloadShapeNeedsChecker: false,
   };
 }
 
@@ -174,7 +200,7 @@ function buildHandlerDiagnostics(
 }
 
 function seedParameterAliases(
-  functionLike: t.FunctionDeclaration | t.FunctionExpression | t.ArrowFunctionExpression,
+  functionLike: HandlerFunctionNode,
   aliases: Map<string, HandlerValueSource>,
   options: HandlerInsightOptions,
 ): void {
@@ -233,9 +259,14 @@ function visitHandlerNode(
   parsedSchemas: HandlerParsedSchemas,
   onReturnExpression: (expression: t.Expression) => void,
   options: HandlerInsightOptions,
+  onStatement?: (statement: t.Statement) => void,
 ): void {
   if (!node) {
     return;
+  }
+
+  if (onStatement && (t.isExpressionStatement(node) || t.isThrowStatement(node))) {
+    onStatement(node);
   }
 
   if (t.isCallExpression(node)) {
@@ -277,6 +308,41 @@ function visitHandlerNode(
     return;
   }
 
+  if (options.method && t.isBlockStatement(node)) {
+    for (const statement of node.body) {
+      visitHandlerNode(
+        statement,
+        queryParamNames,
+        aliases,
+        parsedSchemas,
+        onReturnExpression,
+        options,
+        onStatement,
+      );
+      // `if (req.method === "GET") { …; return; }`: nothing after it runs for GET.
+      if (isMethodGuardedExit(statement, options.method)) {
+        break;
+      }
+    }
+    return;
+  }
+
+  const methodBranch = options.method ? getMethodBranch(node, options.method) : undefined;
+  if (methodBranch) {
+    methodBranch.forEach((branch) =>
+      visitHandlerNode(
+        branch,
+        queryParamNames,
+        aliases,
+        parsedSchemas,
+        onReturnExpression,
+        options,
+        onStatement,
+      ),
+    );
+    return;
+  }
+
   const visitorKeys = t.VISITOR_KEYS[node.type];
   if (!visitorKeys) {
     return;
@@ -294,6 +360,7 @@ function visitHandlerNode(
             parsedSchemas,
             onReturnExpression,
             options,
+            onStatement,
           );
         }
       });
@@ -301,9 +368,96 @@ function visitHandlerNode(
     }
 
     if (isTraversableNode(value)) {
-      visitHandlerNode(value, queryParamNames, aliases, parsedSchemas, onReturnExpression, options);
+      visitHandlerNode(
+        value,
+        queryParamNames,
+        aliases,
+        parsedSchemas,
+        onReturnExpression,
+        options,
+        onStatement,
+      );
     }
   });
+}
+
+/**
+ * For `if (req.method === "POST") … else …` and `switch (req.method)`, returns
+ * the statements that run for `method`; undefined when `node` is not such a branch.
+ */
+function getMethodBranch(
+  node: t.Node,
+  method: string,
+): Array<t.Node | null | undefined> | undefined {
+  const normalizedMethod = method.toUpperCase();
+
+  if (t.isIfStatement(node)) {
+    const guardedMethod = getMethodGuard(node.test);
+    if (!guardedMethod) {
+      return undefined;
+    }
+    return [guardedMethod === normalizedMethod ? node.consequent : node.alternate];
+  }
+
+  if (!t.isSwitchStatement(node) || !isMethodExpression(node.discriminant)) {
+    return undefined;
+  }
+
+  let startIndex = node.cases.findIndex(
+    (switchCase) =>
+      t.isStringLiteral(switchCase.test) &&
+      switchCase.test.value.toUpperCase() === normalizedMethod,
+  );
+  if (startIndex === -1) {
+    startIndex = node.cases.findIndex((switchCase) => !switchCase.test);
+  }
+  if (startIndex === -1) {
+    return [];
+  }
+
+  // Grouped labels (`case "GET": case "HEAD": …`) fall through to the first non-empty body.
+  const statements: t.Statement[] = [];
+  for (const switchCase of node.cases.slice(startIndex)) {
+    statements.push(...switchCase.consequent);
+    if (switchCase.consequent.length > 0) {
+      break;
+    }
+  }
+  return statements;
+}
+
+function isMethodGuardedExit(statement: t.Statement, method: string): boolean {
+  if (!t.isIfStatement(statement) || getMethodGuard(statement.test) !== method.toUpperCase()) {
+    return false;
+  }
+
+  const exit = t.isBlockStatement(statement.consequent)
+    ? statement.consequent.body.at(-1)
+    : statement.consequent;
+  return t.isReturnStatement(exit) || t.isThrowStatement(exit);
+}
+
+function getMethodGuard(test: t.Expression): string | undefined {
+  if (!t.isBinaryExpression(test) || (test.operator !== "===" && test.operator !== "==")) {
+    return undefined;
+  }
+
+  const { left, right } = test;
+  if (isMethodExpression(left) && t.isStringLiteral(right)) {
+    return right.value.toUpperCase();
+  }
+  if (t.isStringLiteral(left) && isMethodExpression(right)) {
+    return left.value.toUpperCase();
+  }
+  return undefined;
+}
+
+function isMethodExpression(node: t.Node): boolean {
+  return (
+    t.isMemberExpression(node) &&
+    !node.computed &&
+    t.isIdentifier(node.property, { name: "method" })
+  );
 }
 
 function getSearchParamName(node: t.CallExpression): string | null {
@@ -333,12 +487,12 @@ function getParsedSchemaFromCall(
     return null;
   }
 
-  const methodName = node.callee.property.name;
-  if (methodName !== "parse" && methodName !== "safeParse") {
+  if (!SCHEMA_PARSE_METHODS.has(node.callee.property.name)) {
     return null;
   }
 
-  if (!t.isIdentifier(node.callee.object)) {
+  const schemaName = getSchemaReferenceName(node.callee.object);
+  if (!schemaName) {
     return null;
   }
 
@@ -348,7 +502,22 @@ function getParsedSchemaFromCall(
   }
 
   const source = getHandlerValueSource(firstArgument, aliases, options);
-  return source ? { schemaName: node.callee.object.name, source } : null;
+  return source ? { schemaName, source } : null;
+}
+
+const SCHEMA_PARSE_METHODS = new Set(["parse", "safeParse", "parseAsync", "safeParseAsync", "spa"]);
+
+function getSchemaReferenceName(node: t.Node): string | null {
+  if (t.isIdentifier(node)) {
+    return node.name;
+  }
+
+  // `schemas.CreateUser.parse(...)`: the schema is registered under its own name.
+  if (t.isMemberExpression(node) && !node.computed && t.isIdentifier(node.property)) {
+    return node.property.name;
+  }
+
+  return null;
 }
 
 function getHandlerValueSource(
@@ -529,52 +698,139 @@ function requiresCheckerForExpression(expression: t.Expression): boolean {
   return t.isNewExpression(expression) && t.isIdentifier(expression.callee, { name: "Response" });
 }
 
+type ResponseContext = {
+  /** Hono-style context parameter (`c` in `(c) => c.json(...)`). */
+  contextName?: string | undefined;
+  /** Express-style response parameter (`res` in `(req, res) => res.json(...)`). */
+  responseName?: string | undefined;
+};
+
+function getResponseContext(functionLike: HandlerFunctionNode): ResponseContext {
+  const [first, second] = functionLike.params;
+  return {
+    contextName: t.isIdentifier(first) ? first.name : undefined,
+    responseName: t.isIdentifier(second) ? second.name : undefined,
+  };
+}
+
+function inferResponseFromStatement(
+  statement: t.Statement,
+  context: ResponseContext,
+): InferredResponseDefinition | undefined {
+  if (t.isThrowStatement(statement)) {
+    return inferResponseFromThrow(statement.argument);
+  }
+
+  if (t.isExpressionStatement(statement)) {
+    const expression = t.isAwaitExpression(statement.expression)
+      ? statement.expression.argument
+      : statement.expression;
+    return inferExpressResponse(expression, context);
+  }
+
+  return undefined;
+}
+
+/** Hono's `throw new HTTPException(401, { message })`. */
+function inferResponseFromThrow(argument: t.Expression): InferredResponseDefinition | undefined {
+  if (!t.isNewExpression(argument) || !t.isIdentifier(argument.callee, { name: "HTTPException" })) {
+    return undefined;
+  }
+
+  const statusCode = getStatusCodeArgument(argument.arguments[0]);
+  return statusCode ? { statusCode, source: "typescript" } : undefined;
+}
+
+function isResponseJsonWithOpaquePayload(expression: t.Expression): boolean {
+  if (
+    !t.isCallExpression(expression) ||
+    !t.isMemberExpression(expression.callee) ||
+    !t.isIdentifier(expression.callee.property, { name: "json" }) ||
+    !(
+      t.isIdentifier(expression.callee.object, { name: "Response" }) ||
+      t.isIdentifier(expression.callee.object, { name: "NextResponse" })
+    )
+  ) {
+    return false;
+  }
+
+  const payload = expression.arguments[0];
+  return payload !== undefined && !isLiteralShape(payload);
+}
+
+/** A payload whose JSON shape is fully known from the syntax alone. */
+function isLiteralShape(node: t.Node): boolean {
+  if (isPrimitiveLiteral(node)) {
+    return true;
+  }
+
+  if (t.isArrayExpression(node)) {
+    return node.elements.every((element) => element !== null && isLiteralShape(element));
+  }
+
+  return (
+    t.isObjectExpression(node) &&
+    node.properties.every(
+      (property) =>
+        t.isObjectProperty(property) && !property.computed && isLiteralShape(property.value),
+    )
+  );
+}
+
 function inferResponseFromExpression(
   expression: t.Expression,
+  context: ResponseContext,
 ): InferredResponseDefinition | undefined {
-  if (isRedirectResponse(expression)) {
+  if (t.isAwaitExpression(expression)) {
+    return inferResponseFromExpression(expression.argument, context);
+  }
+
+  const redirectStatus = getRedirectResponseStatus(expression);
+  if (redirectStatus) {
     return {
-      statusCode: "307",
+      statusCode: redirectStatus,
       description: "Redirect response",
       source: "typescript",
     };
   }
 
-  if (t.isNewExpression(expression) && t.isIdentifier(expression.callee, { name: "Response" })) {
-    const statusCode = getLiteralResponseStatusCode(expression.arguments[1]);
-    if (statusCode === "204") {
-      return { statusCode, source: "typescript" };
-    }
+  if (
+    t.isNewExpression(expression) &&
+    (t.isIdentifier(expression.callee, { name: "Response" }) ||
+      t.isIdentifier(expression.callee, { name: "NextResponse" }))
+  ) {
+    return inferResponseConstructor(expression.arguments[0], expression.arguments[1]);
   }
 
   if (!t.isCallExpression(expression) || !t.isMemberExpression(expression.callee)) {
     return undefined;
   }
 
-  if (!t.isIdentifier(expression.callee.property, { name: "json" })) {
-    return undefined;
-  }
-
   const calleeObject = expression.callee.object;
-  if (!t.isIdentifier(calleeObject)) {
-    return undefined;
+  const property = expression.callee.property;
+  if (t.isIdentifier(calleeObject) && t.isIdentifier(property)) {
+    if (calleeObject.name === "Response" || calleeObject.name === "NextResponse") {
+      return property.name === "json"
+        ? inferJsonResponse(expression.arguments[0], expression.arguments[1])
+        : undefined;
+    }
+
+    if (context.contextName && calleeObject.name === context.contextName) {
+      return inferContextResponse(property.name, expression.arguments);
+    }
   }
 
-  if (calleeObject.name !== "Response" && calleeObject.name !== "NextResponse") {
-    return undefined;
-  }
+  return inferExpressResponse(expression, context);
+}
 
-  const statusCode = getLiteralResponseStatusCode(expression.arguments[1]);
-  const schema = inferSchemaFromJsonArgument(expression.arguments[0]);
-  if (!schema && statusCode === "204") {
-    return {
-      statusCode,
-      source: "typescript",
-    };
-  }
-
+function inferJsonResponse(
+  payload: t.CallExpression["arguments"][number] | undefined,
+  statusArgument: t.CallExpression["arguments"][number] | undefined,
+): InferredResponseDefinition | undefined {
+  const statusCode = getStatusCodeArgument(statusArgument);
+  const schema = inferSchemaFromJsonArgument(payload);
   if (!schema) {
-    return undefined;
+    return statusCode === "204" ? { statusCode, source: "typescript" } : undefined;
   }
 
   return {
@@ -584,23 +840,156 @@ function inferResponseFromExpression(
   };
 }
 
-function isRedirectResponse(expression: t.Expression): boolean {
-  if (!t.isCallExpression(expression) || !t.isMemberExpression(expression.callee)) {
-    return false;
+/** `new Response(body, init)`, `new NextResponse(body, init)` and Hono's `c.body(body, status)`. */
+function inferResponseConstructor(
+  body: t.CallExpression["arguments"][number] | undefined,
+  init: t.CallExpression["arguments"][number] | undefined,
+): InferredResponseDefinition | undefined {
+  const statusCode = getStatusCodeArgument(init);
+  const hasTextBody = Boolean(body && isStringExpression(body));
+
+  if (!statusCode && !hasTextBody) {
+    return undefined;
   }
 
-  return (
-    t.isIdentifier(expression.callee.property, { name: "redirect" }) &&
-    t.isIdentifier(expression.callee.object) &&
-    (expression.callee.object.name === "Response" ||
-      expression.callee.object.name === "NextResponse")
-  );
+  return {
+    statusCode: statusCode || "200",
+    ...(hasTextBody && statusCode !== "204"
+      ? { schema: { type: "string" }, contentType: "text/plain" }
+      : {}),
+    source: "typescript",
+  };
 }
 
-function getLiteralResponseStatusCode(
+/** Hono context helpers: `c.json(x, 404)`, `c.text("ok")`, `c.redirect(url)`, ... */
+function inferContextResponse(
+  methodName: string,
+  args: t.CallExpression["arguments"],
+): InferredResponseDefinition | undefined {
+  switch (methodName) {
+    case "json":
+      return args.length > 0 ? inferJsonResponse(args[0], args[1]) : undefined;
+    case "text":
+    case "html":
+      return args.length > 0
+        ? {
+            statusCode: getStatusCodeArgument(args[1]) || "200",
+            contentType: methodName === "text" ? "text/plain" : "text/html",
+            schema: { type: "string" },
+            source: "typescript",
+          }
+        : undefined;
+    case "body":
+    case "newResponse":
+      return args.length > 0 ? inferResponseConstructor(args[0], args[1]) : undefined;
+    case "redirect":
+      return args.length > 0
+        ? {
+            statusCode: getStatusCodeArgument(args[1]) || "302",
+            description: "Redirect response",
+            source: "typescript",
+          }
+        : undefined;
+    case "notFound":
+      return { statusCode: "404", source: "typescript" };
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Express response helpers on the handler's response parameter:
+ * `res.json(x)`, `res.status(201).json(x)`, `res.sendStatus(204)`, `res.redirect(url)`, ...
+ */
+function inferExpressResponse(
+  expression: t.Expression,
+  context: ResponseContext,
+): InferredResponseDefinition | undefined {
+  if (
+    !context.responseName ||
+    !t.isCallExpression(expression) ||
+    !t.isMemberExpression(expression.callee) ||
+    !t.isIdentifier(expression.callee.property)
+  ) {
+    return undefined;
+  }
+
+  let receiver: t.Node = expression.callee.object;
+  let statusCode: string | undefined;
+  // Walk `res.status(404).set(...).json(x)` back to `res`, picking up `.status(n)` on the way.
+  while (t.isCallExpression(receiver) && t.isMemberExpression(receiver.callee)) {
+    if (t.isIdentifier(receiver.callee.property, { name: "status" })) {
+      statusCode ??= getStatusCodeArgument(receiver.arguments[0]);
+    }
+    receiver = receiver.callee.object;
+  }
+
+  if (!t.isIdentifier(receiver, { name: context.responseName })) {
+    return undefined;
+  }
+
+  const args = expression.arguments;
+  switch (expression.callee.property.name) {
+    case "json": {
+      const response = inferJsonResponse(args[0], undefined);
+      return response ? { ...response, statusCode: statusCode || response.statusCode } : undefined;
+    }
+    case "send":
+      return args[0] && isStringExpression(args[0])
+        ? {
+            statusCode: statusCode || "200",
+            contentType: "text/html",
+            schema: { type: "string" },
+            source: "typescript",
+          }
+        : { statusCode: statusCode || "200", source: "typescript" };
+    case "end":
+      return { statusCode: statusCode || "200", source: "typescript" };
+    case "sendStatus": {
+      const code = getStatusCodeArgument(args[0]);
+      return code ? { statusCode: code, source: "typescript" } : undefined;
+    }
+    case "redirect":
+      return {
+        statusCode: (args.length > 1 ? getStatusCodeArgument(args[0]) : undefined) || "302",
+        description: "Redirect response",
+        source: "typescript",
+      };
+    default:
+      return undefined;
+  }
+}
+
+function getRedirectResponseStatus(expression: t.Expression): string | undefined {
+  if (!t.isCallExpression(expression) || !t.isMemberExpression(expression.callee)) {
+    return undefined;
+  }
+
+  const calleeObject = expression.callee.object;
+  if (
+    !t.isIdentifier(expression.callee.property, { name: "redirect" }) ||
+    !t.isIdentifier(calleeObject) ||
+    (calleeObject.name !== "Response" && calleeObject.name !== "NextResponse")
+  ) {
+    return undefined;
+  }
+
+  return getStatusCodeArgument(expression.arguments[1]) || "307";
+}
+
+/** Reads a literal status from `404` or `{ status: 404 }`. */
+function getStatusCodeArgument(
   argument: t.CallExpression["arguments"][number] | undefined,
 ): string | undefined {
-  if (!argument || !t.isObjectExpression(argument)) {
+  if (!argument) {
+    return undefined;
+  }
+
+  if (t.isNumericLiteral(argument)) {
+    return String(argument.value);
+  }
+
+  if (!t.isObjectExpression(argument)) {
     return undefined;
   }
 
@@ -616,6 +1005,19 @@ function getLiteralResponseStatusCode(
   }
 
   return undefined;
+}
+
+function isStringExpression(node: t.Node): boolean {
+  return t.isStringLiteral(node) || t.isTemplateLiteral(node);
+}
+
+function isPrimitiveLiteral(node: t.Node): boolean {
+  return (
+    isStringExpression(node) ||
+    t.isNumericLiteral(node) ||
+    t.isBooleanLiteral(node) ||
+    t.isNullLiteral(node)
+  );
 }
 
 function inferSchemaFromJsonArgument(
@@ -658,7 +1060,7 @@ function inferSchemaFromJsonArgument(
   }
 
   if (t.isObjectExpression(argument)) {
-    return { type: "object" };
+    return inferObjectLiteralSchema(argument);
   }
 
   if (
@@ -671,6 +1073,34 @@ function inferSchemaFromJsonArgument(
   }
 
   return undefined;
+}
+
+/**
+ * Describes an object literal's own keys. Spreads, computed keys and methods
+ * hide part of the shape, so those fall back to a bare object.
+ */
+function inferObjectLiteralSchema(argument: t.ObjectExpression): OpenApiSchemaLike {
+  const properties: Record<string, OpenApiSchemaLike> = {};
+  for (const property of argument.properties) {
+    if (!t.isObjectProperty(property) || property.computed) {
+      return { type: "object" };
+    }
+
+    const name = getPropertyName(property.key);
+    if (!name) {
+      return { type: "object" };
+    }
+
+    const value = property.value;
+    properties[name] =
+      (t.isExpression(value) &&
+      (isPrimitiveLiteral(value) || t.isArrayExpression(value) || t.isObjectExpression(value))
+        ? inferSchemaFromJsonArgument(value)
+        : undefined) ?? {};
+  }
+
+  const names = Object.keys(properties);
+  return names.length > 0 ? { type: "object", properties, required: names } : { type: "object" };
 }
 
 function isPropertyNamed(property: t.ObjectProperty, name: string): boolean {
@@ -690,15 +1120,57 @@ function getPropertyName(key: t.Node): string | null {
   return null;
 }
 
-function getFunctionLikeNode(
-  handlerNode: t.Node,
-): t.FunctionDeclaration | t.FunctionExpression | t.ArrowFunctionExpression | null {
-  if (t.isFunctionDeclaration(handlerNode) || t.isFunctionExpression(handlerNode)) {
+export type HandlerFunctionNode =
+  | t.FunctionDeclaration
+  | t.FunctionExpression
+  | t.ArrowFunctionExpression;
+
+/**
+ * Resolves the function that implements a route handler. Accepts the handler
+ * itself (function declaration/expression or arrow, as passed to Hono/Express
+ * call-expression routes) or a variable declarator, and unwraps
+ * `satisfies`/`as`/parentheses and wrapper calls such as `withAuth(handler)`
+ * or `bsb.route(handler)` by following the last function argument.
+ */
+export function getFunctionLikeNode(
+  handlerNode: t.Node | null | undefined,
+): HandlerFunctionNode | null {
+  if (!handlerNode) {
+    return null;
+  }
+
+  if (
+    t.isFunctionDeclaration(handlerNode) ||
+    t.isFunctionExpression(handlerNode) ||
+    t.isArrowFunctionExpression(handlerNode)
+  ) {
     return handlerNode;
   }
 
-  if (t.isVariableDeclarator(handlerNode) && t.isArrowFunctionExpression(handlerNode.init)) {
-    return handlerNode.init;
+  if (t.isVariableDeclarator(handlerNode)) {
+    return getFunctionLikeNode(handlerNode.init);
+  }
+
+  if (
+    t.isTSSatisfiesExpression(handlerNode) ||
+    t.isTSAsExpression(handlerNode) ||
+    t.isTSNonNullExpression(handlerNode) ||
+    t.isParenthesizedExpression(handlerNode)
+  ) {
+    return getFunctionLikeNode(handlerNode.expression);
+  }
+
+  if (t.isCallExpression(handlerNode)) {
+    for (let index = handlerNode.arguments.length - 1; index >= 0; index -= 1) {
+      const argument = handlerNode.arguments[index];
+      const functionLike =
+        argument && !t.isSpreadElement(argument) && !t.isArgumentPlaceholder(argument)
+          ? getFunctionLikeNode(argument)
+          : null;
+      if (functionLike) {
+        return functionLike;
+      }
+    }
   }
 
   return null;

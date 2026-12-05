@@ -2000,6 +2000,81 @@ describe("NativeTypeScriptAdapter", () => {
       expect(inferred.get("POST")?.responses.length).toBeGreaterThanOrEqual(0);
     });
 
+    it("unwraps wrapper calls, satisfies, and concise arrow bodies", () => {
+      const temp = setupTempProject();
+      const noContent = () =>
+        newExpr(id("Response"), [
+          keyword("NullKeyword"),
+          objLit([propAssign(id("status"), numLit("204"))]),
+        ]);
+      const exportConst = (name: string, initializer: FakeNode) =>
+        node("VariableStatement", {
+          modifierFlags: ModifierFlags.Export,
+          declarationList: {
+            declarations: [
+              asResolvable(
+                node("VariableDeclaration", { name: id(name), initializer }),
+                temp.routeFile,
+              ),
+            ],
+          },
+        });
+      const wrapped = exportConst(
+        "POST",
+        callExpr(id("withAuth"), [node("ArrowFunction", { body: noContent() }), objLit([])]),
+      );
+      const satisfied = exportConst(
+        "PUT",
+        node("SatisfiesExpression", {
+          expression: node("ParenthesizedExpression", {
+            expression: node("ArrowFunction", { body: noContent() }),
+          }),
+        }),
+      );
+      const unresolved = exportConst("PATCH", callExpr(id("withAuth"), [id("handler")]));
+      const unauthorized = exportConst(
+        "GET",
+        node("ArrowFunction", {
+          body: newExpr(id("NextResponse"), [
+            keyword("NullKeyword"),
+            objLit([propAssign(id("status"), numLit("401"))]),
+          ]),
+        }),
+      );
+      const sourceFile = node("SourceFile");
+      sourceFile.statements = [wrapped, satisfied, unresolved, unauthorized];
+      sourceFile.getSourceFile = () => ({ fileName: temp.routeFile });
+      temp.fake.setSourceFile(temp.routeFile, sourceFile);
+      temp.fake.setChecker({
+        getTypeAtLocation: () => makeType({ flags: TypeFlags.Any, label: "unknown" }),
+        getTypeArguments: () => [],
+        getSignaturesOfType: () => [],
+      });
+
+      const adapter = createNativeTypeScriptAdapter({
+        packagePath: temp.root,
+        runtime: temp.fake.runtime,
+        version: "7.0.1-rc",
+      });
+      const inferred = adapter.inferResponsesForExports(temp.routeFile, [
+        "POST",
+        "PUT",
+        "PATCH",
+        "GET",
+      ]);
+
+      expect(inferred.get("POST")?.responses).toEqual([
+        expect.objectContaining({ statusCode: "204" }),
+      ]);
+      expect(inferred.get("PUT")?.responses).toEqual([
+        expect.objectContaining({ statusCode: "204" }),
+      ]);
+      expect(inferred.get("PATCH")?.responses).toEqual([]);
+      expect(inferred.get("GET")?.responses).toEqual([
+        expect.objectContaining({ statusCode: "401" }),
+      ]);
+    });
+
     it("falls back when compiler flag tables and alias helpers are sparse", () => {
       const temp = setupTempProject();
       const sparseRuntime: NativeTypeScriptRuntime = {

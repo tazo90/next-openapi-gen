@@ -522,7 +522,7 @@ class NativeTypeScriptAdapter implements TypeScriptCompilerAdapter {
     }
 
     const responses: InferredResponseDefinition[] = [];
-    this.visitReturns(functionLike.body, (expression) => {
+    const onReturnExpression = (expression: NativeNode) => {
       const inferredResponse = this.inferResponseFromExpression(expression, sourceFile, project);
       if (inferredResponse) {
         responses.push(inferredResponse);
@@ -536,7 +536,12 @@ class NativeTypeScriptAdapter implements TypeScriptCompilerAdapter {
           "Could not fully infer a response schema from a return statement. Add an explicit @response tag to make the output deterministic.",
         filePath: sourceFile.fileName,
       });
-    });
+    };
+    if (this.is("Block", functionLike.body)) {
+      this.visitReturns(functionLike.body, onReturnExpression);
+    } else {
+      onReturnExpression(functionLike.body);
+    }
 
     return dedupeResponses(responses);
   }
@@ -577,12 +582,12 @@ class NativeTypeScriptAdapter implements TypeScriptCompilerAdapter {
       }
     }
 
-    if (
-      this.is("NewExpression", expression) &&
-      this.getText(expression.expression, sourceFile) === "Response" &&
-      this.getStatusCodeFromInit(expression.arguments?.[1]) === "204"
-    ) {
-      return { statusCode: "204", source: "typescript" };
+    if (this.is("NewExpression", expression)) {
+      const calleeText = this.getText(expression.expression, sourceFile);
+      const statusCode = this.getStatusCodeFromInit(expression.arguments?.[1]);
+      if ((calleeText === "Response" || calleeText === "NextResponse") && statusCode) {
+        return { statusCode, source: "typescript" };
+      }
     }
 
     return undefined;
@@ -633,18 +638,40 @@ class NativeTypeScriptAdapter implements TypeScriptCompilerAdapter {
     return undefined;
   }
 
-  private getFunctionLikeNode(node: NativeNode): NativeNode | undefined {
-    if (this.is("FunctionDeclaration", node)) {
-      return node;
+  private getFunctionLikeNode(node: NativeNode | undefined): NativeNode | undefined {
+    if (!node) {
+      return undefined;
     }
 
     if (
-      this.is("VariableDeclaration", node) &&
-      node.initializer &&
-      (this.is("ArrowFunction", node.initializer) ||
-        this.is("FunctionExpression", node.initializer))
+      this.is("FunctionDeclaration", node) ||
+      this.is("ArrowFunction", node) ||
+      this.is("FunctionExpression", node)
     ) {
-      return node.initializer;
+      return node;
+    }
+
+    if (this.is("VariableDeclaration", node)) {
+      return this.getFunctionLikeNode(node.initializer);
+    }
+
+    if (
+      this.is("SatisfiesExpression", node) ||
+      this.is("AsExpression", node) ||
+      this.is("NonNullExpression", node) ||
+      this.is("ParenthesizedExpression", node)
+    ) {
+      return this.getFunctionLikeNode(node.expression);
+    }
+
+    if (this.is("CallExpression", node)) {
+      const args = node.arguments ?? [];
+      for (let index = args.length - 1; index >= 0; index -= 1) {
+        const functionLike = this.getFunctionLikeNode(args[index]);
+        if (functionLike) {
+          return functionLike;
+        }
+      }
     }
 
     return undefined;

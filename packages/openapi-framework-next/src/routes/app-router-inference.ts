@@ -1,6 +1,9 @@
 import * as t from "@babel/types";
 
-import { collectHandlerInsights } from "@workspace/openapi-core/frameworks/shared/handler-insights.js";
+import {
+  collectHandlerInsights,
+  getFunctionLikeNode,
+} from "@workspace/openapi-core/frameworks/shared/handler-insights.js";
 import type { DataTypes } from "@workspace/openapi-core/shared/types.js";
 
 export type AnalyzedHandler =
@@ -10,6 +13,8 @@ export type AnalyzedHandler =
       dataTypes: DataTypes;
       inferredQueryParamNames: string[];
       inferredResponseType: string;
+      /** Checker-free inference, used when the TypeScript checker yields nothing. */
+      inferredResponses: DataTypes["inferredResponses"];
     };
 
 export function analyzeHandler(dataTypes: DataTypes, handlerNode: t.Node): AnalyzedHandler {
@@ -23,8 +28,14 @@ export function analyzeHandler(dataTypes: DataTypes, handlerNode: t.Node): Analy
     inferredQueryParamsType,
     inferredResponses,
     handlerDiagnostics,
-    requiresTypeScriptChecker,
+    payloadShapeNeedsChecker,
   } = handlerInsights;
+  const inferredResponseType = inferResponseTypeFromHandler(handlerNode);
+  // An explicit return annotation describes the payload; otherwise let the
+  // checker describe payloads (identifiers, calls, ...) the syntax cannot.
+  const requiresTypeScriptChecker =
+    handlerInsights.requiresTypeScriptChecker ||
+    (!inferredResponseType && payloadShapeNeedsChecker);
   const inferredDataTypes: DataTypes = {
     ...dataTypes,
     ...(inferredBodyType && !dataTypes.bodyType ? { inferredBodyType } : {}),
@@ -42,7 +53,6 @@ export function analyzeHandler(dataTypes: DataTypes, handlerNode: t.Node): Analy
     };
   }
 
-  const inferredResponseType = inferResponseTypeFromHandler(handlerNode);
   if (inferredResponseType && !requiresTypeScriptChecker) {
     return {
       kind: "direct",
@@ -68,37 +78,15 @@ export function analyzeHandler(dataTypes: DataTypes, handlerNode: t.Node): Analy
     dataTypes: inferredDataTypes,
     inferredQueryParamNames,
     inferredResponseType,
+    inferredResponses,
   };
 }
 
 export function inferResponseTypeFromHandler(handlerNode: t.Node): string {
   const functionLike = getFunctionLikeNode(handlerNode);
-  if (
-    functionLike &&
-    (t.isFunctionDeclaration(functionLike) || t.isFunctionExpression(functionLike))
-  ) {
-    return inferResponseTypeFromAnnotation(getReturnTypeAnnotation(functionLike.returnType));
-  }
-
-  if (functionLike && t.isArrowFunctionExpression(functionLike)) {
-    return inferResponseTypeFromAnnotation(getReturnTypeAnnotation(functionLike.returnType));
-  }
-
-  return "";
-}
-
-export function getFunctionLikeNode(
-  handlerNode: t.Node,
-): t.FunctionDeclaration | t.FunctionExpression | t.ArrowFunctionExpression | null {
-  if (t.isFunctionDeclaration(handlerNode) || t.isFunctionExpression(handlerNode)) {
-    return handlerNode;
-  }
-
-  if (t.isVariableDeclarator(handlerNode) && t.isArrowFunctionExpression(handlerNode.init)) {
-    return handlerNode.init;
-  }
-
-  return null;
+  return functionLike
+    ? inferResponseTypeFromAnnotation(getReturnTypeAnnotation(functionLike.returnType))
+    : "";
 }
 
 export function getReturnTypeAnnotation(

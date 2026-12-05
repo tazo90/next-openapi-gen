@@ -256,6 +256,8 @@ export async function POST(): Promise<NextResponse<SearchResponse>> {
 }
 ```
 
+Status-only returns such as `new Response(null, { status: 401 })` are documented by status code. Handlers passed to Hono and Express routes are inferred too: Hono's `c.json(x, 404)`, `c.text`, `c.html`, `c.body`, `c.redirect`, `c.notFound()` and `throw new HTTPException(401)`, and Express's `res.json`, `res.status(n).json`, `res.send`, `res.sendStatus` and `res.redirect`.
+
 Explicit `@response` tags still take precedence when you want stable schema names or exact response codes.
 
 ## Configuration
@@ -310,7 +312,7 @@ Version guidance:
 | `authPresets`                         | Override or extend the `@auth` keyword → scheme-name mapping                            |
 | `diagnostics.failOn`                  | CI gate: `"never"` (default), `"warning"`, or `"error"`                                 |
 
-During generation, the CLI prints diagnostics grouped by severity (`error`, `warning`, `info`) and also writes them to `.openapi-gen/manifest.json` in non-production runs. Common codes include `missing-query-params-type`, `multipart-missing-body-schema`, `schema-not-found`, `schema-dir-empty`, `path-param-schema-conflict`, `unknown-zod-helper`, `unknown-zod-method`, `unresolved-zod-argument`, `type-resolution-fallback`, `inferred-path-params`, `inferred-query-params`, and `inferred-body`.
+During generation, the CLI prints diagnostics grouped by severity (`error`, `warning`, `info`) and also writes them to `.openapi-gen/manifest.json` in non-production runs. Common codes include `missing-query-params-type`, `multipart-missing-body-schema`, `schema-not-found`, `schema-dir-empty`, `path-param-schema-conflict`, `unknown-zod-helper`, `unknown-zod-method`, `unresolved-zod-argument`, `type-resolution-fallback`, `inferred-path-params`, `inferred-query-params`, `inferred-body`, and `missing-response` (an operation with no documented or inferred response gets a `default` response so the document stays valid).
 
 For a fuller setup guide, Pages Router notes, response sets, and route exclusion
 patterns, see [docs/getting-started.md](./docs/getting-started.md). For every
