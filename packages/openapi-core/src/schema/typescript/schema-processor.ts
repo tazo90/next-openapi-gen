@@ -26,6 +26,7 @@ import type { TypeScriptRuntime } from "../../shared/typescript-runtime.js";
 import { processCustomSchemaFiles } from "../core/custom-schema-file-processor.js";
 import { CustomSchemaProcessor } from "../core/custom-schema-processor.js";
 import { mergeSchemaDefinitionLayers } from "../core/schema-definition-processor.js";
+import { ValibotSchemaConverter } from "../valibot/valibot-converter.js";
 import { ZodSchemaConverter } from "../zod/zod-converter.js";
 import { ZodSchemaProcessor } from "../zod/zod-schema-processor.js";
 import {
@@ -93,6 +94,7 @@ export class SchemaProcessor {
 
   private zodSchemaConverter: ZodSchemaConverter | null = null;
   private zodSchemaProcessor: ZodSchemaProcessor | null = null;
+  private valibotSchemaConverter: ValibotSchemaConverter | null = null;
   private schemaTypes: SchemaType[];
   private isResolvingPickOmitBase: boolean = false;
   private schemaIdAliases: Record<string, string> = {};
@@ -163,6 +165,16 @@ export class SchemaProcessor {
     } else {
       this.symbolResolver = new SymbolResolver(this.fileAccess, this.fileASTCache);
     }
+
+    if (this.schemaTypes.includes("valibot")) {
+      this.valibotSchemaConverter = new ValibotSchemaConverter(schemaDir, {
+        apiDir,
+        diagnostics,
+        fileASTCache: this.fileASTCache,
+        fileAccess,
+        symbolResolver: this.symbolResolver,
+      });
+    }
   }
 
   /**
@@ -190,6 +202,7 @@ export class SchemaProcessor {
     return mergeSchemaDefinitionLayers([
       filteredSchemas,
       this.zodSchemaProcessor?.getDefinedSchemas(),
+      this.valibotSchemaConverter?.getDefinedSchemas(),
       this.customSchemaProcessor.getDefinedSchemas(),
     ]);
   }
@@ -225,6 +238,9 @@ export class SchemaProcessor {
         []) {
         files.add(path.resolve(filePath));
       }
+      for (const filePath of this.valibotSchemaConverter?.getSchemaFiles(schemaName) ?? []) {
+        files.add(path.resolve(filePath));
+      }
     }
     return [...files].toSorted((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
   }
@@ -234,6 +250,10 @@ export class SchemaProcessor {
     const zodDefinitions = this.zodSchemaProcessor?.getDefinedSchemas();
     if (zodDefinitions) {
       Object.assign(this.openapiDefinitions, zodDefinitions);
+    }
+    if (this.valibotSchemaConverter) {
+      this.valibotSchemaConverter.preprocessSchemaDirectories();
+      Object.assign(this.openapiDefinitions, this.valibotSchemaConverter.getDefinedSchemas());
     }
   }
 
@@ -264,7 +284,15 @@ export class SchemaProcessor {
       return customSchema;
     }
 
-    // Priority 2: Try Zod schemas if enabled
+    // Priority 2: Valibot schemas. Checked before Zod, whose converter would otherwise read a
+    // `v.object(...)` declaration as an unknown Zod call.
+    const valibotSchema = this.valibotSchemaConverter?.resolveSchema(schemaName, contentType);
+    if (valibotSchema) {
+      logger.debug(`Found and processed Valibot schema: ${schemaName}`);
+      return valibotSchema;
+    }
+
+    // Priority 3: Try Zod schemas if enabled
     if (this.schemaTypes.includes("zod") && this.zodSchemaProcessor && this.zodSchemaConverter) {
       logger.debug(`Looking for Zod schema: ${schemaName}`);
 
@@ -557,6 +585,11 @@ export class SchemaProcessor {
     this.processingTypes.add(typeName);
 
     try {
+      const valibotSchema = this.valibotSchemaConverter?.resolveSchema(typeName, this.contentType);
+      if (valibotSchema) {
+        return valibotSchema;
+      }
+
       // If we are using Zod and the given type is not found yet, try using Zod converter first
       if (
         this.schemaTypes.includes("zod") &&
@@ -1342,6 +1375,14 @@ export class SchemaProcessor {
     }
 
     this.ensureSchemaResolved(baseTypeName, contentType);
+
+    const valibotReferenceName = this.valibotSchemaConverter?.getSchemaReferenceName(
+      baseTypeName,
+      contentType,
+    );
+    if (valibotReferenceName) {
+      return valibotReferenceName;
+    }
 
     if (this.schemaTypes.includes("zod") && this.zodSchemaConverter) {
       return this.zodSchemaConverter.getSchemaReferenceName(baseTypeName, contentType);

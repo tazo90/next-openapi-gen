@@ -78,6 +78,29 @@ describe("installDependencies", () => {
     expect(spinner.succeed).toHaveBeenCalledWith("Successfully installed @types/swagger-ui-react.");
   });
 
+  it("installs valibot when it is the selected schema library", async () => {
+    const spinner: SpinnerMock = {
+      succeed: vi.fn<(message: string) => void>(),
+    };
+    const execMock = vi.fn<ExecMock>((command: string, callback: ExecCallback) => {
+      callback(null, "", "");
+      return {};
+    });
+    const hasDependencyMock = vi.fn<HasDependencyMock>(async (_pkg: string) => false);
+
+    const { installDependencies } = await loadInstallDependenciesModule(
+      execMock,
+      "pnpm",
+      hasDependencyMock,
+    );
+
+    await installDependencies("none", "valibot", spinner);
+
+    expect(hasDependencyMock).toHaveBeenCalledWith("valibot");
+    expect(execMock).toHaveBeenCalledWith("pnpm add valibot", expect.any(Function));
+    expect(spinner.succeed).toHaveBeenCalledWith("Successfully installed valibot.");
+  });
+
   it("installs TypeScript as a dev dependency when requested", async () => {
     const spinner: SpinnerMock = {
       succeed: vi.fn<(message: string) => void>(),

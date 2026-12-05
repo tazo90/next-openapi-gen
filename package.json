@@ -105,6 +105,7 @@
     "@playwright/test": "catalog:",
     "@seriousme/openapi-schema-validator": "catalog:",
     "@types/node": "catalog:",
+    "@valibot/to-json-schema": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "@workspace/openapi-cli": "workspace:*",
     "@workspace/openapi-core": "workspace:*",
@@ -125,6 +126,7 @@
     "simple-git-hooks": "catalog:",
     "turbo": "catalog:",
     "typescript": "catalog:",
+    "valibot": "catalog:",
     "vitest": "catalog:"
   },
   "simple-git-hooks": {

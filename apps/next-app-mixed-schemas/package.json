@@ -19,6 +19,7 @@
     "next": "catalog:nextjs",
     "react": "catalog:nextjs",
     "react-dom": "catalog:nextjs",
+    "valibot": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

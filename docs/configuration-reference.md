@@ -54,16 +54,16 @@ kept, transformed, or removed per target.
 
 ## Route and schema discovery
 
-| Field                  | Type                                  | Default           | Purpose                                                                                                                     |
-| ---------------------- | ------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `apiDir`               | `string`                              | `"./src/app/api"` | Route directory to scan.                                                                                                    |
-| `routerType`           | `"app" \| "pages"`                    | `"app"`           | Next.js router convention. `framework.router` takes precedence for an explicit Next framework block.                        |
-| `schemaDir`            | `string \| string[]`                  | `"./src"`         | Directory or directories searched for exported schemas and types.                                                           |
-| `schemaType`           | `"zod" \| "typescript" \| Array<...>` | `"typescript"`    | Enabled schema backends. Duplicate array entries are normalized away.                                                       |
-| `schemaFiles`          | `string[]`                            | `[]`              | YAML or JSON OpenAPI fragments merged before route-derived schemas.                                                         |
-| `includeOpenApiRoutes` | `boolean`                             | `false`           | When `true`, only handlers marked with `@openapi` are included.                                                             |
-| `ignoreRoutes`         | `string[]`                            | `[]`              | Route patterns to omit. Wildcards are supported.                                                                            |
-| `excludeSchemas`       | `string[]`                            | `[]`              | Schema names or glob patterns to remove from `components.schemas`; references to excluded schemas are inlined where needed. |
+| Field                  | Type                                               | Default           | Purpose                                                                                                                     |
+| ---------------------- | -------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `apiDir`               | `string`                                           | `"./src/app/api"` | Route directory to scan.                                                                                                    |
+| `routerType`           | `"app" \| "pages"`                                 | `"app"`           | Next.js router convention. `framework.router` takes precedence for an explicit Next framework block.                        |
+| `schemaDir`            | `string \| string[]`                               | `"./src"`         | Directory or directories searched for exported schemas and types.                                                           |
+| `schemaType`           | `"zod" \| "valibot" \| "typescript" \| Array<...>` | `"typescript"`    | Enabled schema backends. Duplicate array entries are normalized away.                                                       |
+| `schemaFiles`          | `string[]`                                         | `[]`              | YAML or JSON OpenAPI fragments merged before route-derived schemas.                                                         |
+| `includeOpenApiRoutes` | `boolean`                                          | `false`           | When `true`, only handlers marked with `@openapi` are included.                                                             |
+| `ignoreRoutes`         | `string[]`                                         | `[]`              | Route patterns to omit. Wildcards are supported.                                                                            |
+| `excludeSchemas`       | `string[]`                                         | `[]`              | Schema names or glob patterns to remove from `components.schemas`; references to excluded schemas are inlined where needed. |
 
 When multiple schema backends are enabled, resolution priority is
 `schemaFiles`, then Zod, then TypeScript.
