@@ -178,6 +178,41 @@ For more adoption patterns, see
 
 When you target modern OpenAPI output, the Zod path can also split request and response component refs when a supported Zod 4 schema emits different input and output JSON Schema shapes, while the TypeScript path can use selective checker fallback for mapped, conditional, template-literal, and import-based named types.
 
+### Merge a spec from another generator (oRPC)
+
+`schemaFiles` also merges `paths`, `webhooks`, and `tags`, so the routes another generator owns can live in the same document. For oRPC, write `@orpc/openapi`'s output to a JSON file, add the handler prefix to its paths, and list the file:
+
+```ts
+// scripts/orpc-openapi.mts — run before `openapi-gen generate`
+import { mkdir, writeFile } from "node:fs/promises";
+
+import { OpenAPIGenerator } from "@orpc/openapi";
+import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
+
+import { router } from "../src/orpc/router";
+
+const generator = new OpenAPIGenerator({ schemaConverters: [new ZodToJsonSchemaConverter()] });
+const { paths = {}, components, tags } = await generator.generate(router);
+
+// The oRPC handler is mounted at /api/rpc. Generated paths are relative to /api.
+const prefixed = Object.fromEntries(Object.entries(paths).map(([key, item]) => [`/rpc${key}`, item]));
+
+await mkdir("openapi", { recursive: true });
+await writeFile("openapi/orpc.json", JSON.stringify({ paths: prefixed, components, tags }, null, 2));
+```
+
+```ts
+// openapi-gen.config.ts
+export default defineConfig({
+  // ...
+  schemaFiles: ["./openapi/orpc.json"],
+  // The catch-all route that serves oRPC is described by the fragment already.
+  ignoreRoutes: ["/rpc/*"],
+});
+```
+
+Write only `paths`, `components`, and `tags`. Top-level fields such as `info` and `servers` from a fragment would override or add to your own. See [docs/workflows-and-integrations.md](./docs/workflows-and-integrations.md#merge-a-spec-from-another-generator) for the merge rules.
+
 ### Add OpenAPI metadata directly in Zod schemas
 
 Use `.describe()` for a quick description, or Zod v4's `.meta()` to attach `description`, `examples`, `example`, `deprecated`, `title`, and custom `x-*` extensions without any JSDoc:
