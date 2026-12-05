@@ -1,0 +1,15 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Scoped type names",
+    "version": "1.0.0",
+    "description": "Fixture for same-named TypeScript types declared in different modules"
+  },
+  "apiDir": "./src/app/api",
+  "schemaDir": "./src/schemas",
+  "schemaType": "typescript",
+  "outputDir": "./public",
+  "outputFile": "openapi.json",
+  "ui": "none",
+  "debug": false
+}

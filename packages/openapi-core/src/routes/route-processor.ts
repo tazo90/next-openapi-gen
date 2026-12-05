@@ -394,6 +394,9 @@ export class RouteProcessor {
   }
 
   private applyRouteFragment(fragment: CachedRouteFragment, addDiagnostics = true): void {
+    if (fragment.schemaComponents) {
+      this.schemaProcessor.restoreSchemaComponentAssignments(fragment.schemaComponents);
+    }
     mergePathDefinitionRecords(this.pathDefinitions, fragment.paths);
     mergePathDefinitionRecords(this.webhookDefinitions, fragment.webhooks);
     mergeTagDefinitionRecords(this.tagDefinitions, fragment.tags);
@@ -448,6 +451,10 @@ export class RouteProcessor {
         mtimeMs: stat.mtimeMs,
         paths: this.pathDefinitions,
         schemaDependencies,
+        schemaComponents: this.schemaProcessor.getSchemaComponentAssignments([
+          ...Object.keys(schemas),
+          ...Object.keys(internalSchemas),
+        ]),
         schemas,
         size: stat.size,
         tags: this.tagDefinitions,

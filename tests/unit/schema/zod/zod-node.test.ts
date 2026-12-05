@@ -16,6 +16,7 @@ function host(overrides: Partial<ZodNodeHost> = {}): ZodNodeHost {
     findFactoryFunction: () => null,
     getCurrentZodLocalName: () => "z",
     getSchemaReferenceName: (name) => name,
+    resolveScopedSchemaName: (name) => name,
     getStoredSchema: () => undefined,
     isZodLocalName: (name) => name === "z",
     parseFileWithCache: () => t.file(t.program([])),

@@ -1,0 +1,16 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Scoped schema names",
+    "version": "1.0.0",
+    "description": "Fixture for same-named Zod schemas declared in different modules"
+  },
+  "apiDir": "./src/app/api",
+  "schemaDir": ["./src/app/api", "./src/schemas"],
+  "schemaType": "zod",
+  "outputDir": "./public",
+  "outputFile": "openapi.json",
+  "includeOpenApiRoutes": true,
+  "ui": "none",
+  "debug": false
+}

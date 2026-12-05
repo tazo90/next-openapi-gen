@@ -16,6 +16,7 @@ describe("OperationProcessor", () => {
       ]);
 
     const schemaProcessor = {
+      withSchemaScope: <T>(_filePath: string | undefined, callback: () => T) => callback(),
       getSchemaContent: vi.fn<MockFn>(({ bodyType }: { bodyType?: string }) =>
         bodyType
           ? {
@@ -124,6 +125,7 @@ describe("OperationProcessor", () => {
 
   it("emits a default multipart file request body when no body schema is declared", () => {
     const schemaProcessor = {
+      withSchemaScope: <T>(_filePath: string | undefined, callback: () => T) => callback(),
       getSchemaContent: vi.fn<MockFn>(),
       createRequestParamsSchema: vi.fn<MockFn>(),
       createDefaultPathParamsSchema: vi.fn<MockFn>(),
@@ -173,6 +175,7 @@ describe("OperationProcessor", () => {
 
   it("does not emit a bodyless multipart request body for methods without request bodies", () => {
     const schemaProcessor = {
+      withSchemaScope: <T>(_filePath: string | undefined, callback: () => T) => callback(),
       getSchemaContent: vi.fn<MockFn>(),
       createRequestParamsSchema: vi.fn<MockFn>(),
       createDefaultPathParamsSchema: vi.fn<MockFn>(),
@@ -203,6 +206,7 @@ describe("OperationProcessor", () => {
 
   it("uses explicit path params and falls back to generated responses for root routes", () => {
     const schemaProcessor = {
+      withSchemaScope: <T>(_filePath: string | undefined, callback: () => T) => callback(),
       getSchemaContent: vi.fn<MockFn>(({ responseType }: { responseType?: string }) =>
         responseType
           ? {
@@ -274,6 +278,7 @@ describe("OperationProcessor", () => {
 
   it("adds inferred query parameters that are missing from schema-driven params", () => {
     const schemaProcessor = {
+      withSchemaScope: <T>(_filePath: string | undefined, callback: () => T) => callback(),
       getSchemaContent: vi.fn<MockFn>(() => ({
         params: undefined,
         querystring: undefined,
@@ -320,6 +325,7 @@ describe("OperationProcessor", () => {
 describe("OperationProcessor", () => {
   it("builds operation metadata, auth, parameters, request bodies, and responses", () => {
     const schemaProcessor = {
+      withSchemaScope: <T>(_filePath: string | undefined, callback: () => T) => callback(),
       getSchemaContent: vi.fn<MockFn>().mockReturnValueOnce({
         params: "UserQuery",
         querystring: undefined,
@@ -399,6 +405,7 @@ describe("OperationProcessor", () => {
 
   it("falls back to generated tags, explicit path params schemas, and schema response creation", () => {
     const schemaProcessor = {
+      withSchemaScope: <T>(_filePath: string | undefined, callback: () => T) => callback(),
       getSchemaContent: vi.fn<MockFn>(({ responseType }: { responseType?: string }) =>
         responseType
           ? {
@@ -450,6 +457,7 @@ describe("OperationProcessor", () => {
 
   it("adds first-class querystring parameters and request examples", () => {
     const schemaProcessor = {
+      withSchemaScope: <T>(_filePath: string | undefined, callback: () => T) => callback(),
       getSchemaContent: vi.fn<MockFn>(() => ({
         params: undefined,
         querystring: {
@@ -535,6 +543,7 @@ describe("OperationProcessor", () => {
 
   it("emits @servers, @externalDocs, @security, @tags plural, and deprecation reason", () => {
     const schemaProcessor = {
+      withSchemaScope: <T>(_filePath: string | undefined, callback: () => T) => callback(),
       getSchemaContent: vi.fn<MockFn>(() => ({
         params: undefined,
         querystring: undefined,
@@ -588,6 +597,7 @@ describe("OperationProcessor", () => {
 
   it("emits header/cookie parameters from @header/@cookie JSDoc types", () => {
     const schemaProcessor = {
+      withSchemaScope: <T>(_filePath: string | undefined, callback: () => T) => callback(),
       getSchemaContent: vi.fn<MockFn>(({ paramsType }: { paramsType?: string }) => {
         if (paramsType === "RequestHeaders") {
           return {
@@ -669,6 +679,7 @@ describe("OperationProcessor", () => {
 
   it("applies @openapi-override as a last-step deep merge on the definition", () => {
     const schemaProcessor = {
+      withSchemaScope: <T>(_filePath: string | undefined, callback: () => T) => callback(),
       getSchemaContent: vi.fn<MockFn>(() => ({
         params: undefined,
         querystring: undefined,
@@ -704,6 +715,7 @@ describe("OperationProcessor", () => {
 
   it("@openapi-override requestBody.required merges without destroying content", () => {
     const schemaProcessor = {
+      withSchemaScope: <T>(_filePath: string | undefined, callback: () => T) => callback(),
       getSchemaContent: vi.fn<MockFn>(() => ({
         params: undefined,
         querystring: undefined,
@@ -747,6 +759,7 @@ describe("OperationProcessor", () => {
 
   it("applies custom authPresets, with user keys winning over defaults", () => {
     const schemaProcessor = {
+      withSchemaScope: <T>(_filePath: string | undefined, callback: () => T) => callback(),
       getSchemaContent: vi.fn<MockFn>(() => ({
         params: undefined,
         pathParams: undefined,
@@ -808,6 +821,7 @@ describe("OperationProcessor", () => {
 
   it("emits an empty security array for @auth none and @security none", () => {
     const schemaProcessor = {
+      withSchemaScope: <T>(_filePath: string | undefined, callback: () => T) => callback(),
       getSchemaContent: vi.fn<MockFn>(() => ({
         params: undefined,
         pathParams: undefined,
@@ -842,6 +856,7 @@ describe("OperationProcessor", () => {
 
   it("emits combined @auth requirements with default presets", () => {
     const schemaProcessor = {
+      withSchemaScope: <T>(_filePath: string | undefined, callback: () => T) => callback(),
       getSchemaContent: vi.fn<MockFn>(() => ({
         params: undefined,
         pathParams: undefined,
@@ -876,6 +891,7 @@ describe("OperationProcessor", () => {
         { in: "query", name: "limit", required: false, schema: { type: "integer" } },
       ]);
     const schemaProcessor = {
+      withSchemaScope: <T>(_filePath: string | undefined, callback: () => T) => callback(),
       getSchemaContent: vi.fn<MockFn>(() => ({
         params: { properties: { limit: { type: "integer" } } },
         querystring: {},
@@ -934,6 +950,7 @@ describe("OperationProcessor", () => {
 
   it("covers leftover externalDocs, response headers, and response links", () => {
     const schemaProcessor = {
+      withSchemaScope: <T>(_filePath: string | undefined, callback: () => T) => callback(),
       getSchemaContent: vi.fn<MockFn>(() => ({
         params: undefined,
         pathParams: undefined,
