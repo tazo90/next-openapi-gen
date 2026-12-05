@@ -997,7 +997,7 @@ describe("Zod node helpers", () => {
 
 describe("getPropertyOptionality", () => {
   const optionality = (source: string, zodLocalName?: string) =>
-    getPropertyOptionality(getFirstInitializer(source) as t.CallExpression, zodLocalName);
+    getPropertyOptionality(getFirstInitializer(source), zodLocalName);
 
   it("makes a defaulted key optional on input and required on output", () => {
     expect(optionality('z.string().default("x")')).toEqual({ input: true, output: false });

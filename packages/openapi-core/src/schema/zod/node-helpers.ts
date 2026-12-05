@@ -562,7 +562,7 @@ const DEFAULT_FUNCTIONAL_WRAPPERS = new Set(["_default", "prefault"]);
  * { io })`.
  */
 export function getPropertyOptionality(
-  node: t.CallExpression,
+  node: t.Node,
   zodLocalName: string = "z",
 ): { input: boolean; output: boolean } {
   let current: t.Node | undefined = node;
