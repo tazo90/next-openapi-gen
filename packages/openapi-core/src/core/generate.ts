@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -51,13 +51,17 @@ type DiskCacheRecord = {
   baseDocumentFile: string;
   cacheVersion?: number | undefined;
   configPath?: string | undefined;
+  /** Files read during generation that are not covered by the configured source roots. */
+  dependencyFiles?: string[] | undefined;
   diagnostics: Diagnostic[];
   fingerprint: string;
   inputCount: number;
   inputs?: Record<string, DiskCacheInputRecord> | undefined;
   outputFile: string;
+  outputHash?: string | undefined;
   performance: unknown;
   routeFragments?: Record<string, CachedRouteFragment> | undefined;
+  schemaNameIndex?: Record<string, string[]> | null | undefined;
   updatedAt: string;
 };
 
@@ -65,6 +69,7 @@ type DiskCacheContext = {
   baseDocumentFile: string;
   cacheFile: string;
   changedFiles: string[];
+  dependencyFiles: string[];
   fingerprint: string;
   inputCount: number;
   inputs: Record<string, DiskCacheInputRecord>;
@@ -72,11 +77,12 @@ type DiskCacheContext = {
   outputFile: string;
   previousRecord: DiskCacheRecord | null;
   routeFragments?: Record<string, CachedRouteFragment> | undefined;
+  sourceInputFiles: string[];
 };
 
 export { createInputFingerprint };
 
-const DISK_CACHE_VERSION = 2;
+const DISK_CACHE_VERSION = 3;
 const processRuntimeCache = new Map<string, SharedGenerationRuntime>();
 
 export async function generateProject(
@@ -116,6 +122,8 @@ export async function generateFromLoadedConfig(
         generatorRuntime.routeScan.routeFragments = new Map(
           Object.entries(diskCache.routeFragments),
         );
+        generatorRuntime.routeScan.schemaNameIndex =
+          diskCache.previousRecord?.schemaNameIndex ?? null;
       } else {
         generatorRuntime.routeScan.routeFragments.clear();
       }
@@ -134,7 +142,12 @@ export async function generateFromLoadedConfig(
   const cachedResult = diskCache
     ? readCachedResult(diskCache, config.diagnostics.failOn as DiagnosticFailOn)
     : null;
-  if (cachedResult && !hasArtifactSideEffects(loadedConfig)) {
+  if (
+    cachedResult &&
+    diskCache &&
+    isOutputUnchanged(diskCache) &&
+    !hasArtifactSideEffects(loadedConfig)
+  ) {
     logger.log(`OpenAPI specification cache hit at ${cachedResult.outputFile}`);
     return cachedResult;
   }
@@ -157,6 +170,7 @@ export async function generateFromLoadedConfig(
     ? diskCache?.previousRecord?.performance
     : generator.getPerformanceProfile();
   if (diskCache && !cachedBaseDocument) {
+    updateDependencyFiles(diskCache, collectDependencyFiles(diskCache, generatorRuntime!));
     writeJsonAtomically(diskCache.baseDocumentFile, document);
   }
 
@@ -211,13 +225,16 @@ export async function generateFromLoadedConfig(
       baseDocumentFile: diskCache.baseDocumentFile,
       cacheVersion: DISK_CACHE_VERSION,
       configPath: loadedConfig.configPath,
+      dependencyFiles: diskCache.dependencyFiles,
       diagnostics: baseDiagnostics,
       fingerprint: diskCache.fingerprint,
       inputCount: diskCache.inputCount,
       inputs: diskCache.inputs,
       outputFile,
+      outputHash: hashFile(outputFile),
       performance,
       routeFragments: Object.fromEntries(generatorRuntime!.routeScan.routeFragments),
+      schemaNameIndex: generatorRuntime!.routeScan.schemaNameIndex,
       updatedAt: new Date().toISOString(),
     });
   }
@@ -295,11 +312,16 @@ function createDiskCacheContext(
   }
 
   const generatedWorkspaceDir = resolveGeneratedWorkspaceDir(loadedConfig.config.generatedDir);
-  const inputFiles = collectCacheInputFiles(loadedConfig);
   const cacheFile = path.join(generatedWorkspaceDir, "cache", "generate.json");
   const storedRecord = readDiskCacheRecord(cacheFile);
   const hasValidPreviousMetadata = isValidDiskCacheRecord(storedRecord);
   const previousRecord = hasValidPreviousMetadata ? storedRecord : null;
+  const sourceInputFiles = collectCacheInputFiles(loadedConfig);
+  const dependencyFiles = filterDependencyFiles(
+    previousRecord?.dependencyFiles ?? [],
+    sourceInputFiles,
+  );
+  const inputFiles = [...sourceInputFiles, ...dependencyFiles].toSorted(compareFilePaths);
   const { fingerprint, inputs } = createInputFingerprint(inputFiles, previousRecord?.inputs);
   const changedFiles = getChangedInputFiles(inputs, previousRecord?.inputs);
   const routeFragments = canReuseRouteFragments(loadedConfig, changedFiles, previousRecord)
@@ -309,6 +331,7 @@ function createDiskCacheContext(
     baseDocumentFile: path.join(generatedWorkspaceDir, "cache", `base-openapi-${fingerprint}.json`),
     cacheFile,
     changedFiles,
+    dependencyFiles,
     fingerprint,
     hasValidPreviousMetadata,
     inputs,
@@ -316,6 +339,7 @@ function createDiskCacheContext(
     outputFile,
     previousRecord,
     routeFragments,
+    sourceInputFiles,
   };
 }
 
@@ -331,10 +355,6 @@ function readCachedResult(
   diskCache: DiskCacheContext,
   diagnosticsFailOn: DiagnosticFailOn,
 ): GenerateProjectResult | null {
-  if (!fs.existsSync(diskCache.outputFile)) {
-    return null;
-  }
-
   const record = diskCache.previousRecord;
   if (!record) {
     return null;
@@ -356,6 +376,91 @@ function readCachedResult(
     outputFile: diskCache.outputFile,
     configPath: record.configPath,
   };
+}
+
+/** An output edited or replaced since the cached run is rewritten from the cached document. */
+function isOutputUnchanged(diskCache: DiskCacheContext): boolean {
+  const outputHash = diskCache.previousRecord?.outputHash;
+  return Boolean(outputHash) && hashFile(diskCache.outputFile) === outputHash;
+}
+
+/**
+ * Re-fingerprints when this run discovered a different dependency set, so the record written
+ * now matches the fingerprint the next run computes from it.
+ */
+function updateDependencyFiles(diskCache: DiskCacheContext, dependencyFiles: string[]): void {
+  if (
+    dependencyFiles.length === diskCache.dependencyFiles.length &&
+    dependencyFiles.every((file, index) => file === diskCache.dependencyFiles[index])
+  ) {
+    return;
+  }
+
+  const { fingerprint, inputs } = createInputFingerprint(
+    [...diskCache.sourceInputFiles, ...dependencyFiles].toSorted(compareFilePaths),
+    diskCache.inputs,
+  );
+  diskCache.baseDocumentFile = path.join(
+    path.dirname(diskCache.baseDocumentFile),
+    `base-openapi-${fingerprint}.json`,
+  );
+  diskCache.dependencyFiles = dependencyFiles;
+  diskCache.fingerprint = fingerprint;
+  diskCache.inputCount = Object.keys(inputs).length;
+  diskCache.inputs = inputs;
+}
+
+function hashFile(filePath: string): string | undefined {
+  try {
+    return createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Files the schema processors read that sit outside the hashed source roots, such as schema
+ * modules imported from outside `schemaDir`. When route fragments were reused, some
+ * dependencies were not re-read this run, so the previous set is kept alongside.
+ */
+function collectDependencyFiles(
+  diskCache: DiskCacheContext,
+  runtime: SharedGenerationRuntime,
+): string[] {
+  const readFiles = [...runtime.schema.sourceFiles];
+  const candidates = diskCache.routeFragments
+    ? [...diskCache.dependencyFiles, ...readFiles]
+    : readFiles;
+  return filterDependencyFiles(candidates, diskCache.sourceInputFiles);
+}
+
+function filterDependencyFiles(candidates: string[], sourceInputFiles: string[]): string[] {
+  const sourceInputs = new Set(sourceInputFiles);
+  const files = new Set<string>();
+  for (const candidate of candidates) {
+    const file = path.resolve(candidate);
+    if (
+      !sourceInputs.has(file) &&
+      !file.split(path.sep).includes("node_modules") &&
+      isCacheInputFile(file) &&
+      isExistingFile(file)
+    ) {
+      files.add(file);
+    }
+  }
+  return [...files].toSorted(compareFilePaths);
+}
+
+function isExistingFile(filePath: string): boolean {
+  try {
+    return fs.statSync(filePath).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function compareFilePaths(a: string, b: string): number {
+  return a.localeCompare(b, "en", { sensitivity: "base" });
 }
 
 function writeDiskCacheRecord(
@@ -450,7 +555,7 @@ function collectCacheInputFiles(loadedConfig: LoadedConfigFile): string[] {
     }
   }
 
-  return [...files].toSorted((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+  return [...files].toSorted(compareFilePaths);
 }
 
 function collectFiles(root: string, files: Set<string>): void {
