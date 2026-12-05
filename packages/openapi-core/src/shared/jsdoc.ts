@@ -51,7 +51,13 @@ function getCachedRegex(cache: Map<string, RegExp>, key: string, create: () => R
 }
 
 export function extractJSDocComments(path: NodePath, filePath?: string): DataTypes {
-  const comments = path.node.leadingComments;
+  return extractJSDocFromComments(path.node.leadingComments, filePath);
+}
+
+export function extractJSDocFromComments(
+  comments: readonly t.Comment[] | null | undefined,
+  filePath?: string,
+): DataTypes {
   const result = createEmptyDataTypes();
 
   if (comments) {
