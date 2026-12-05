@@ -1,0 +1,31 @@
+import { z } from "zod";
+
+export const OptionalFields = z.object({ a: z.string().optional(), b: z.string().nullable(), c: z.string().nullish(), d: z.string().default("x"), e: z.number().optional().default(3), f: z.string().catch("y") });
+export const UnionPlain = z.object({ v: z.union([z.string(), z.number()]) });
+export const UnionObjects = z.union([z.object({ a: z.string() }), z.object({ b: z.number() })]);
+export const Disc = z.discriminatedUnion("kind", [z.object({ kind: z.literal("a"), x: z.string() }), z.object({ kind: z.literal("b"), y: z.number() })]);
+export const Enums = z.object({ e: z.enum(["draft", "sent"]), lit: z.literal("fixed"), lits: z.literal(["a", "b"]), num: z.literal(5) });
+export enum Color { Red = "red", Blue = "blue" }
+export const NativeEnum = z.object({ c: z.nativeEnum(Color), c2: z.enum(Color) });
+export const Records = z.object({ r: z.record(z.string(), z.number()), rk: z.record(z.enum(["a", "b"]), z.boolean()), pr: z.partialRecord(z.enum(["a", "b"]), z.string()), m: z.map(z.string(), z.number()) });
+export const Dates = z.object({ d: z.date(), iso: z.iso.datetime(), isoDate: z.iso.date(), isoTime: z.iso.time(), dur: z.iso.duration(), coerced: z.coerce.date() });
+export const Transforms = z.object({ t: z.string().transform((s) => s.length), p: z.string().pipe(z.coerce.number()), num: z.coerce.number(), pre: z.preprocess((v) => String(v), z.string()) });
+export const Brand = z.object({ id: z.string().uuid().brand<"UserId">() });
+export const Readonly = z.object({ tags: z.array(z.string()).readonly(), o: z.object({ a: z.string() }).readonly() });
+export const Category: z.ZodType<{ name: string; children: unknown[] }> = z.lazy(() => z.object({ name: z.string(), children: z.array(Category) }));
+export const Inter = z.intersection(z.object({ a: z.string() }), z.object({ b: z.number() }));
+export const Refine = z.object({ pw: z.string().min(8).max(64).regex(/^[a-z]+$/), n: z.number().int().positive().multipleOf(5), arr: z.array(z.string()).min(1).max(3).nonempty(), s: z.string().refine((v) => v.length > 2, "too short") });
+export const Formats = z.object({ email: z.email(), url: z.url(), uuid: z.uuid(), cuid: z.cuid(), ipv4: z.ipv4(), b64: z.base64(), int32: z.int32(), big: z.bigint().optional(), sw: z.string().startsWith("ab"), len: z.string().length(3) });
+export const Described = z.object({ a: z.string().describe("A field"), b: z.number().meta({ description: "B field", example: 4, deprecated: true }), c: z.string().meta({ title: "C" }) }).describe("Described object");
+export const Strictness = z.object({ a: z.string() }).strict();
+export const Loose = z.looseObject({ a: z.string() });
+export const Catchall = z.object({ a: z.string() }).catchall(z.number());
+export const Tuple = z.object({ t: z.tuple([z.string(), z.number()]), tr: z.tuple([z.string()], z.boolean()) });
+export const Extended = OptionalFields.extend({ g: z.boolean() }).pick({ a: true, g: true });
+export const PartialOption = Disc.options[0].partial();
+export const NullableObj = z.object({ a: z.string() }).nullable();
+export const AnyUnknown = z.object({ a: z.any(), u: z.unknown(), n: z.null(), nev: z.never().optional(), v: z.void().optional() });
+export const Defaulted = z.object({ list: z.array(z.string()).default([]), obj: z.object({ x: z.number() }).default({ x: 1 }), flag: z.boolean().default(false) });
+export const Templ = z.object({ tl: z.templateLiteral(["user-", z.number()]) });
+export const Bounds = z.object({ gt: z.number().gt(1).lt(5), gte: z.number().gte(1).lte(5), neg: z.number().default(-1), nonneg: z.number().nonnegative() });
+export const EnumOps = z.object({ ex: z.enum(["a", "b", "c"]).exclude(["c"]), ext: z.enum(["a", "b", "c"]).extract(["a"]) });
