@@ -309,7 +309,7 @@ describe("SchemaProcessor helper seams", () => {
           type: "number",
         },
       },
-      required: ["count"],
+      required: ["id", "count"],
     });
     expect(processor.findSchemaDefinition("OnlyA", "response")).toEqual({
       type: "object",
@@ -318,6 +318,7 @@ describe("SchemaProcessor helper seams", () => {
           type: "string",
         },
       },
+      required: ["a"],
     });
     expect(processor.findSchemaDefinition("WithoutB", "response")).toEqual({
       type: "object",
@@ -326,13 +327,14 @@ describe("SchemaProcessor helper seams", () => {
           type: "string",
         },
       },
+      required: ["a"],
     });
     expect(processor.findSchemaDefinition("NullableName", "response")).toEqual({
       type: "string",
       nullable: true,
     });
     expect(processor.findSchemaDefinition("MixedUnion", "response")).toEqual({
-      oneOf: [{ type: "string" }, { type: "number" }],
+      anyOf: [{ type: "string" }, { type: "number" }],
     });
   });
 
@@ -471,7 +473,7 @@ describe("SchemaProcessor helper seams", () => {
         ]),
       ),
     ).toEqual({
-      oneOf: [
+      anyOf: [
         { type: "string", enum: ["a"] },
         { type: "number", enum: [1] },
       ],
@@ -511,9 +513,9 @@ describe("SchemaProcessor helper seams", () => {
     );
     property.optional = true;
     property.leadingComments = [{ type: "CommentLine", value: " display name" }] as never;
-    expect(getPropertyOptions(property, "body")).toEqual({
+    expect(getPropertyOptions(property)).toEqual({
+      // Optional means "may be absent", not "may be null".
       description: "display name",
-      nullable: true,
     });
     expect(extractKeysFromLiteralType(t.tsLiteralType(t.stringLiteral("slug")))).toEqual(["slug"]);
     expect(
@@ -716,7 +718,16 @@ describe("SchemaProcessor helper seams", () => {
 
     expect((processor as any).resolveGenericTypeFromString("NotGeneric")).toEqual({});
     expect((processor as any).resolveGenericTypeFromString("Missing<Base>")).toEqual({});
+    // Only a name some generic declaration introduces counts, not a T-shaped spelling.
+    expect((processor as any).isGenericTypeParameter("T")).toBe(false);
+    (processor as any).typeDefinitions.Page = {
+      node: parseTypeScriptFile("interface Page<T> { items: T[] }").program.body[0],
+    };
+    (processor as any).typeDefinitions.TUser = {
+      node: parseTypeScriptFile("interface TUser { id: string }").program.body[0],
+    };
     expect((processor as any).isGenericTypeParameter("T")).toBe(true);
+    expect((processor as any).isGenericTypeParameter("TUser")).toBe(false);
     expect((processor as any).isGenericTypeParameter("User")).toBe(false);
     expect((processor as any).isInvalidSchemaName("Bad Name")).toBe(true);
     expect((processor as any).isInvalidSchemaName("GoodName")).toBe(false);

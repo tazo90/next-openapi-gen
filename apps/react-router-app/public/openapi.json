@@ -7594,16 +7594,14 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "visibility": {
             "type": "string",
             "enum": [
               "private",
               "public"
-            ],
-            "nullable": false
+            ]
           }
         },
         "required": [
@@ -8738,16 +8736,14 @@
         "type": "object",
         "properties": {
           "fileName": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "folder": {
             "type": "string",
             "enum": [
               "avatars",
               "exports"
-            ],
-            "nullable": false
+            ]
           }
         },
         "required": [

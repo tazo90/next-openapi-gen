@@ -424,7 +424,7 @@ describe("type-node-schema helpers", () => {
       additionalProperties: {},
     });
     expect(resolveTypeNodeSchema(host as never, parseAnnotation('"a" | 1 | true'))).toMatchObject({
-      oneOf: expect.any(Array),
+      anyOf: expect.any(Array),
     });
     expect(resolveTypeNodeSchema(host as never, parseAnnotation("string | undefined"))).toEqual({
       type: "string",
@@ -493,7 +493,16 @@ describe("type-node-schema helpers", () => {
           t.tsPropertySignature(t.numericLiteral(1), t.tsTypeAnnotation(t.tsStringKeyword())),
         ]),
       ),
-    ).toEqual({ type: "object", properties: {} });
+    ).toEqual({ type: "object", properties: { "1": { type: "string" } }, required: ["1"] });
+    const computed = t.tsPropertySignature(
+      t.identifier("key"),
+      t.tsTypeAnnotation(t.tsStringKeyword()),
+    );
+    computed.computed = true;
+    expect(resolveTypeNodeSchema(host as never, t.tsTypeLiteral([computed]))).toEqual({
+      type: "object",
+      properties: {},
+    });
     expect(resolveTypeNodeSchema(host as never, parseAnnotation('"a" | null'))).toMatchObject({
       type: "string",
       enum: ["a"],

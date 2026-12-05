@@ -29,9 +29,7 @@ const KNOWN_INVALID: Record<string, Partial<Record<FixtureOpenApiVersion, string
   "/callback": ALL_VERSIONS(
     "`@callback` naming a module-local Zod schema emits a dangling `#/components/callbacks/<name>`",
   ),
-  "/generic": ALL_VERSIONS(
-    "generic TS types become component keys like `Page<Person>` instead of a sanitized name (internals #9)",
-  ),
+  "/generic": {},
   "/handler-only": {},
   "/null-union": {
     "3.0":
@@ -41,9 +39,7 @@ const KNOWN_INVALID: Record<string, Partial<Record<FixtureOpenApiVersion, string
   "/querystring": {
     "3.2": "`@querystring` is emitted next to `in: query` parameters, which OpenAPI 3.2 forbids",
   },
-  "/t-prefixed": ALL_VERSIONS(
-    "TS types named `T` + capital letter are treated as generic parameters and never emitted, leaving a dangling `$ref` (summary 1.3)",
-  ),
+  "/t-prefixed": {},
 };
 
 describe.each(versions)("spec validity repros (OpenAPI %s)", (openapiVersion) => {

@@ -4,9 +4,11 @@ import { logger } from "../../shared/logger.js";
 import type { ContentType, OpenAPIDefinition } from "../../shared/types.js";
 import {
   createTypeReferenceFromString,
+  getPropertyKeyName,
   getPropertyOptions,
   mergePropertyOptions,
   parseGenericTypeString,
+  toSchemaComponentName,
 } from "./helpers.js";
 
 export type GenericTypeHost = {
@@ -20,6 +22,7 @@ export type GenericTypeHost = {
     typeName: string,
   ) => OpenAPIDefinition;
   resolveTSNodeType: (node: any) => OpenAPIDefinition;
+  collectSchemaDeclaration: (schemaName: string) => void;
   scanAllSchemaDirs: (schemaName: string) => void;
   typeDefinitions: Record<string, any>;
 };
@@ -36,8 +39,9 @@ export function resolveGenericTypeFromString(
 
   const { baseTypeName, typeArguments } = parsed;
 
-  // Find the base generic type definition
-  host.scanAllSchemaDirs(baseTypeName);
+  // Find the base generic type definition. Only collect it: resolved on its own, its
+  // type parameters have no binding, and the bare `Page` is not a component anyone uses.
+  host.collectSchemaDeclaration(baseTypeName);
   const genericDefEntry = host.typeDefinitions[baseTypeName];
   const genericTypeDefinition = genericDefEntry?.node || genericDefEntry;
 
@@ -60,8 +64,8 @@ export function resolveGenericTypeFromString(
   // Resolve the generic type
   const resolved = host.resolveGenericType(genericTypeDefinition, typeArgumentNodes, baseTypeName);
 
-  // Cache the resolved type for future reference
-  host.openapiDefinitions[genericTypeString] = resolved;
+  // Cache the resolved type under a valid component key (`Page<TUser>` -> `Page_TUser_`).
+  host.openapiDefinitions[toSchemaComponentName(genericTypeString)] = resolved;
 
   return resolved;
 }
@@ -215,16 +219,17 @@ export function resolveTypeWithSubstitution(
     const properties: Record<string, any> = {};
     const required: string[] = [];
     node.members.forEach((member: any) => {
-      if (t.isTSPropertySignature(member) && t.isIdentifier(member.key)) {
-        const propName = member.key.name;
+      const propName = t.isTSPropertySignature(member) ? getPropertyKeyName(member) : null;
+      if (propName !== null) {
         properties[propName] = mergePropertyOptions(
           resolveTypeWithSubstitution(
             host,
             member.typeAnnotation?.typeAnnotation,
             typeParameterMap,
           ),
-          getPropertyOptions(member, host.contentType),
+          getPropertyOptions(member),
         );
+        if (member.readonly === true) properties[propName].readOnly = true;
         if (!member.optional) {
           required.push(propName);
         }
@@ -240,16 +245,17 @@ export function resolveTypeWithSubstitution(
     const properties: Record<string, any> = {};
     const required: string[] = [];
     node.body.forEach((member: any) => {
-      if (t.isTSPropertySignature(member) && t.isIdentifier(member.key)) {
-        const propName = member.key.name;
+      const propName = t.isTSPropertySignature(member) ? getPropertyKeyName(member) : null;
+      if (propName !== null) {
         properties[propName] = mergePropertyOptions(
           resolveTypeWithSubstitution(
             host,
             member.typeAnnotation?.typeAnnotation,
             typeParameterMap,
           ),
-          getPropertyOptions(member, host.contentType),
+          getPropertyOptions(member),
         );
+        if (member.readonly === true) properties[propName].readOnly = true;
         if (!member.optional) {
           required.push(propName);
         }

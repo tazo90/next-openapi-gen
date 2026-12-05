@@ -42,7 +42,7 @@ describe("TypeScript and Zod regression scenarios", () => {
       const notification = unionProcessor.findSchemaDefinition("Notification", "");
       const status = unionProcessor.findSchemaDefinition("Status", "");
 
-      expect(notification.oneOf).toHaveLength(3);
+      expect(notification.anyOf).toHaveLength(3);
       expect(status.enum).toEqual(["active", "inactive", "pending"]);
     });
 

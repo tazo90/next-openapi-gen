@@ -31,6 +31,7 @@ function createHost(overrides: Partial<GenericTypeHost> = {}): GenericTypeHost {
       if (t.isTSBooleanKeyword(node)) return { type: "boolean" };
       return { type: "object" };
     },
+    collectSchemaDeclaration: () => {},
     scanAllSchemaDirs: () => {},
     typeDefinitions: {},
     ...overrides,
