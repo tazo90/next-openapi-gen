@@ -9,6 +9,7 @@ export function createNuxtFrameworkSource(
   return new GenericRouteSource(
     config,
     {
+      pathConvention: "nuxt",
       methodFromFilename: true,
       fileExtensions: [".ts", ".js", ".mts", ".mjs"],
     },

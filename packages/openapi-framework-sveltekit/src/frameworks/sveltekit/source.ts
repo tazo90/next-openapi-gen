@@ -9,6 +9,7 @@ export function createSvelteKitFrameworkSource(
   return new GenericRouteSource(
     config,
     {
+      pathConvention: "sveltekit",
       fileNameFilter: /^\+server\.(t|j)sx?$/,
       stripSegments: ["+server"],
       fileExtensions: [".ts", ".js"],
