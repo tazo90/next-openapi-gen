@@ -27,6 +27,7 @@ export type ZodNodeHost = {
   ) => t.Node | null;
   getCurrentZodLocalName: () => string;
   getSchemaReferenceName: (schemaName: string) => string;
+  resolveScopedSchemaName: (name: string) => string;
   getStoredSchema: (schemaName: string) => OpenApiSchema | undefined;
   isZodLocalName: (name: string) => boolean;
   parseFileWithCache: (filePath: string) => t.File;
@@ -93,7 +94,7 @@ export function convertZodNode(converter: ZodNodeHost, node: t.Node): OpenApiSch
     node.callee.property.name === "extend" &&
     !converter.isZodLocalName(node.callee.object.name)
   ) {
-    const baseSchemaName = node.callee.object.name;
+    const baseSchemaName = converter.resolveScopedSchemaName(node.callee.object.name);
 
     // Check if the base schema already exists
     if (!converter.getStoredSchema(baseSchemaName)) {
@@ -206,7 +207,7 @@ export function convertZodNode(converter: ZodNodeHost, node: t.Node): OpenApiSch
     t.isIdentifier(node.callee.property) &&
     !converter.isZodLocalName(node.callee.object.name) // Make sure it's not a z.* call
   ) {
-    const schemaName = node.callee.object.name;
+    const schemaName = converter.resolveScopedSchemaName(node.callee.object.name);
     const methodName = node.callee.property.name;
 
     // Process base schema first if not already processed
@@ -317,7 +318,7 @@ export function convertZodNode(converter: ZodNodeHost, node: t.Node): OpenApiSch
 
   // Handle standalone identifier references (e.g., userSchema used directly)
   if (t.isIdentifier(node)) {
-    const schemaName = node.name;
+    const schemaName = converter.resolveScopedSchemaName(node.name);
 
     // Try to find and process the referenced schema
     if (!converter.getStoredSchema(schemaName)) {

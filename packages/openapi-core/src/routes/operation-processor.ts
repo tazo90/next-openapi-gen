@@ -55,6 +55,20 @@ export class OperationProcessor {
     pathParamNames: string[] = [],
     filePath?: string,
   ): { routePath: string; method: string; definition: OpenApiOperation } {
+    // Schema names in the route's JSDoc and handler refer to what the route file declares
+    // or imports, not to whichever module declares that name first.
+    return this.schemaProcessor.withSchemaScope(filePath, () =>
+      this.processScopedOperation(varName, routePath, dataTypes, pathParamNames, filePath),
+    );
+  }
+
+  private processScopedOperation(
+    varName: string,
+    routePath: string,
+    dataTypes: DataTypes,
+    pathParamNames: string[],
+    filePath: string | undefined,
+  ): { routePath: string; method: string; definition: OpenApiOperation } {
     const method = (dataTypes.method || varName).toLowerCase();
     const rootSegment = routePath.split("/")[1] || "";
     const rootPath = capitalize(rootSegment);
