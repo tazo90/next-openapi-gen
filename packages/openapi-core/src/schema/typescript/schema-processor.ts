@@ -11,6 +11,7 @@ import { traverse } from "../../shared/babel-traverse.js";
 import { IGNORED_SOURCE_DIRECTORIES } from "../../shared/ignored-directories.js";
 import { logger } from "../../shared/logger.js";
 import { parseTypeScriptFile } from "../../shared/parse-typescript.js";
+import type { SchemaComponentAssignment } from "../../shared/schema-component-names.js";
 import { SymbolResolver } from "../../shared/symbol-resolver.js";
 import type {
   ContentType,
@@ -107,6 +108,8 @@ export class SchemaProcessor {
   private typeToFileIndex: Map<string, string> = new Map();
   private indexedReExportFiles: Set<string> = new Set();
   private currentFilePath: string = ""; // Track the file being processed
+  /** The route file whose JSDoc and handler names are being resolved, if any. */
+  private schemaScopeFilePath: string | undefined;
 
   constructor(
     schemaDir: string | string[],
@@ -225,8 +228,30 @@ export class SchemaProcessor {
         []) {
         files.add(path.resolve(filePath));
       }
+      const declaration = this.zodSchemaConverter?.getSchemaDeclaration(schemaName);
+      if (declaration) {
+        files.add(declaration.filePath);
+      }
     }
     return [...files].toSorted((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+  }
+
+  /** The declarations behind the given component names, for caching route fragments. */
+  public getSchemaComponentAssignments(
+    componentNames: Iterable<string>,
+  ): SchemaComponentAssignment[] {
+    const assignments: SchemaComponentAssignment[] = [];
+    for (const componentName of componentNames) {
+      const declaration = this.zodSchemaConverter?.getSchemaDeclaration(componentName);
+      if (declaration) {
+        assignments.push({ componentName, ...declaration });
+      }
+    }
+    return assignments;
+  }
+
+  public restoreSchemaComponentAssignments(assignments: Iterable<SchemaComponentAssignment>): void {
+    this.zodSchemaConverter?.restoreSchemaComponentNames(assignments);
   }
 
   public preprocessZodSchemas(): void {
@@ -237,7 +262,54 @@ export class SchemaProcessor {
     }
   }
 
+  /**
+   * Runs `callback` with schema names resolved through `filePath`: a name the file declares
+   * or imports refers to that declaration, even when another module declares the same name.
+   */
+  public withSchemaScope<T>(filePath: string | undefined, callback: () => T): T {
+    const previousScope = this.schemaScopeFilePath;
+    this.schemaScopeFilePath = filePath ? path.resolve(filePath) : undefined;
+    try {
+      return callback();
+    } finally {
+      this.schemaScopeFilePath = previousScope;
+    }
+  }
+
+  /**
+   * Maps a schema name (optionally with `[]` suffixes) to the component name of the
+   * declaration it refers to in the current scope file. Names that don't resolve to a
+   * declaration there, and type expressions, are returned unchanged.
+   */
+  private scopeTypeName<T>(typeName: T): T {
+    if (
+      typeof typeName !== "string" ||
+      !this.schemaScopeFilePath ||
+      !this.zodSchemaConverter ||
+      !this.schemaTypes.includes("zod")
+    ) {
+      return typeName;
+    }
+
+    let baseTypeName = typeName.trim();
+    let arraySuffix = "";
+    while (baseTypeName.endsWith("[]")) {
+      baseTypeName = baseTypeName.slice(0, -2);
+      arraySuffix += "[]";
+    }
+    if (!/^[A-Za-z_$][\w$]*$/.test(baseTypeName)) {
+      return typeName;
+    }
+
+    const scopedName = this.zodSchemaConverter.resolveScopedSchemaName(
+      baseTypeName,
+      this.schemaScopeFilePath,
+    );
+    return (scopedName === baseTypeName ? typeName : `${scopedName}${arraySuffix}`) as T;
+  }
+
   public findSchemaDefinition(schemaName: string, contentType: ContentType): OpenAPIDefinition {
+    schemaName = this.scopeTypeName(schemaName);
     // Assign type that is actually processed
     this.contentType = contentType;
 
@@ -291,6 +363,7 @@ export class SchemaProcessor {
   }
 
   public hasSchemaCandidate(schemaName: string): boolean {
+    schemaName = this.scopeTypeName(schemaName);
     this.ensureSchemaIndex();
     return Boolean(
       this.openapiDefinitions[schemaName] || this.schemaDefinitionIndex[schemaName]?.length,
@@ -598,7 +671,7 @@ export class SchemaProcessor {
           code: "schema-not-found",
           severity: "warning",
           message: `No TypeScript or Zod schema definition found for "${typeName}"; emitting an empty schema.`,
-          filePath: this.currentFilePath || undefined,
+          filePath: this.schemaScopeFilePath || this.currentFilePath || undefined,
           metadata: {
             typeName,
             contextFile,
@@ -1224,7 +1297,7 @@ export class SchemaProcessor {
   }
 
   public hasResolvedSchema(typeName: string): boolean {
-    let baseTypeName = typeName.trim();
+    let baseTypeName = this.scopeTypeName(typeName).trim();
     while (baseTypeName.endsWith("[]")) {
       baseTypeName = baseTypeName.slice(0, -2);
     }
@@ -1276,6 +1349,11 @@ export class SchemaProcessor {
     body: OpenAPIDefinition;
     responses: OpenAPIDefinition;
   } {
+    paramsType = this.scopeTypeName(paramsType);
+    querystringType = this.scopeTypeName(querystringType);
+    pathParamsType = this.scopeTypeName(pathParamsType);
+    bodyType = this.scopeTypeName(bodyType);
+    responseType = this.scopeTypeName(responseType);
     const cacheKey = JSON.stringify({
       tag,
       paramsType,
@@ -1283,6 +1361,12 @@ export class SchemaProcessor {
       pathParamsType,
       bodyType,
       responseType,
+      // Type expressions can name schemas that resolve differently per file.
+      scope: [paramsType, querystringType, pathParamsType, bodyType, responseType].some(
+        (typeName) => typeof typeName === "string" && /[^\w$[\]\s]/.test(typeName),
+      )
+        ? this.schemaScopeFilePath
+        : undefined,
     });
     const cachedContent = this.schemaContentCache.get(cacheKey);
     if (cachedContent) {
@@ -1303,7 +1387,7 @@ export class SchemaProcessor {
   }
 
   public ensureSchemaResolved(typeName: string, contentType: ContentType = "response"): void {
-    let baseTypeName = typeName.trim();
+    let baseTypeName = this.scopeTypeName(typeName).trim();
     while (baseTypeName.endsWith("[]")) {
       baseTypeName = baseTypeName.slice(0, -2);
     }
@@ -1324,7 +1408,7 @@ export class SchemaProcessor {
   }
 
   public getSchemaReferenceName(typeName: string, contentType: ContentType = "response"): string {
-    let baseTypeName = typeName.trim();
+    let baseTypeName = this.scopeTypeName(typeName).trim();
     while (baseTypeName.endsWith("[]")) {
       baseTypeName = baseTypeName.slice(0, -2);
     }

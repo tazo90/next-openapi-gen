@@ -3,6 +3,10 @@ import path from "node:path";
 import type * as t from "@babel/types";
 
 import { isPathWithin } from "../shared/path.js";
+import type {
+  SchemaComponentAssignment,
+  SchemaDeclarationRef,
+} from "../shared/schema-component-names.js";
 import type { Diagnostic, OpenApiPathItem, OpenApiSchema, OpenApiTag } from "../shared/types.js";
 import {
   clearTypeScriptProjectCache,
@@ -22,6 +26,8 @@ export type CachedRouteFragment = {
   mtimeMs: number;
   paths: Record<string, OpenApiPathItem>;
   schemaDependencies: string[];
+  /** Component names the fragment's schemas were given, replayed when it is reused. */
+  schemaComponents?: SchemaComponentAssignment[] | undefined;
   schemas: Record<string, OpenApiSchema>;
   size: number;
   tags: Record<string, OpenApiTag>;
@@ -39,6 +45,10 @@ export type SharedZodGenerationRuntime = {
   preScanned: boolean;
   processedFileSchemaPairs: Set<string>;
   schemaNameToFiles: Map<string, Set<string>>;
+  /** Declaration (`file#name`) -> component name, see `SchemaComponentNames`. */
+  schemaComponentByDeclaration: Map<string, string>;
+  /** Component name -> declaration, see `SchemaComponentNames`. */
+  schemaDeclarationByComponent: Map<string, SchemaDeclarationRef>;
   schemaVariantRefs: Map<string, string>;
   typeToSchemaMapping: Record<string, string>;
   variantSensitiveSchemaNames: Set<string>;
@@ -208,6 +218,8 @@ function createSharedZodGenerationRuntime(): SharedZodGenerationRuntime {
     preScanned: false,
     processedFileSchemaPairs: new Set(),
     schemaNameToFiles: new Map(),
+    schemaComponentByDeclaration: new Map(),
+    schemaDeclarationByComponent: new Map(),
     schemaVariantRefs: new Map(),
     typeToSchemaMapping: {},
     variantSensitiveSchemaNames: new Set(),
@@ -255,6 +267,8 @@ function clearZodRuntime(runtime: SharedZodGenerationRuntime): void {
   runtime.preScanned = false;
   runtime.processedFileSchemaPairs.clear();
   runtime.schemaNameToFiles.clear();
+  runtime.schemaComponentByDeclaration.clear();
+  runtime.schemaDeclarationByComponent.clear();
   runtime.schemaVariantRefs.clear();
   runtime.zodImportAlias.clear();
   runtime.variantSensitiveSchemaNames.clear();

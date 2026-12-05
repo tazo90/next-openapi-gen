@@ -86,7 +86,7 @@ export async function GET() {}
           }),
           expect.objectContaining({
             code: "schema-not-found",
-            filePath: expect.any(String),
+            filePath: expect.stringContaining(path.join("schema-not-found", "route.ts")),
             metadata: expect.objectContaining({
               typeName: "MissingResponse",
               suggestedFix: expect.any(String),
