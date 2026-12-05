@@ -133,6 +133,26 @@ describe("jsdoc", () => {
     expect(nextLine?.description).toBe("Mail support@example.com\nfor access.");
   });
 
+  it("reads @responseHeader references to components/headers and status ranges", () => {
+    const data = parseJSDocBlock(`*
+ * @responseHeader 2XX RateLimit #/components/headers/RateLimit
+ * @responseHeader 2XX RateLimit-Policy #/components/headers/RateLimit-Policy Ignored text
+ * @responseHeader 429 Retry-After integer Seconds to wait
+ * @openapi
+ `);
+
+    expect(data.responseHeaders).toEqual([
+      { status: "2XX", name: "RateLimit", ref: "#/components/headers/RateLimit" },
+      { status: "2XX", name: "RateLimit-Policy", ref: "#/components/headers/RateLimit-Policy" },
+      {
+        status: "429",
+        name: "Retry-After",
+        schema: { type: "integer" },
+        description: "Seconds to wait",
+      },
+    ]);
+  });
+
   it("returns empty metadata when no JSDoc is attached", () => {
     const data = getExportCommentData("export const GET = async () => {};");
 

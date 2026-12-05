@@ -31,6 +31,16 @@ export default defineConfig({
         name: "X-Partner-Token",
       },
     },
+    headers: {
+      RateLimit: {
+        description: "Remaining quota for the current window (IETF RateLimit header)",
+        schema: { type: "string", example: '"default";r=42;t=30' },
+      },
+      "RateLimit-Policy": {
+        description: "Quota policy that applies to this request",
+        schema: { type: "string", example: '"default";q=100;w=60' },
+      },
+    },
   },
   defaultResponseSet: "common",
   responseSets: {

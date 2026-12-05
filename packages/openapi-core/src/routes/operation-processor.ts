@@ -473,20 +473,24 @@ export class OperationProcessor {
       return;
     }
     for (const header of responseHeaders) {
-      const responseEntry = definition.responses[header.status];
-      if (!responseEntry || "$ref" in responseEntry) {
-        continue;
+      for (const [status, responseEntry] of Object.entries(definition.responses)) {
+        if (!matchesResponseStatus(status, header.status) || "$ref" in responseEntry) {
+          continue;
+        }
+        const response = responseEntry as { headers?: Record<string, unknown> };
+        response.headers ??= {};
+        const headerObject: Record<string, unknown> = {};
+        if (header.ref) {
+          headerObject.$ref = header.ref;
+        }
+        if (header.description) {
+          headerObject.description = header.description;
+        }
+        if (header.schema) {
+          headerObject.schema = structuredClone(header.schema);
+        }
+        response.headers[header.name] = headerObject;
       }
-      const response = responseEntry as { headers?: Record<string, unknown> };
-      response.headers ??= {};
-      const headerObject: Record<string, unknown> = {};
-      if (header.description) {
-        headerObject.description = header.description;
-      }
-      if (header.schema) {
-        headerObject.schema = structuredClone(header.schema);
-      }
-      response.headers[header.name] = headerObject;
     }
   }
 
@@ -710,4 +714,12 @@ function isNamedQueryParameter(
   parameter: NonNullable<OpenApiOperation["parameters"]>[number],
 ): parameter is OpenApiParameter {
   return "in" in parameter && parameter.in === "query" && typeof parameter.name === "string";
+}
+
+/** `2XX` in `@responseHeader` matches every 2xx status as well as a `2XX` response. */
+function matchesResponseStatus(status: string, target: string): boolean {
+  if (status === target) {
+    return true;
+  }
+  return /^[1-5]XX$/i.test(target) && /^\d{3}$/.test(status) && status[0] === target[0];
 }

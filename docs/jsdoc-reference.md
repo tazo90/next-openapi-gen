@@ -28,7 +28,7 @@ explicit `@response` metadata always wins over inferred responses.
 | `@responseDescription`    | Response description without redefining the schema                                                                               |
 | `@responseSummary`        | OpenAPI `3.2` response summary (`[status] text`)                                                                                 |
 | `@responseContentType`    | Override the response media type                                                                                                 |
-| `@responseHeader`         | Add a response header (`status name type [description]`)                                                                         |
+| `@responseHeader`         | Add a response header (`status name type [description]`); status may be `2XX`, type may be `#/components/headers/Name`           |
 | `@itemSchema`             | Sequential media `itemSchema`. Default is the response; use `request:Type` for request bodies. `@responseItem` remains an alias. |
 | `@itemEncoding`           | Sequential media `itemEncoding`. `@responseItemEncoding` remains an alias.                                                       |
 | `@prefixEncoding`         | Sequential media `prefixEncoding`. `@responsePrefixEncoding` remains an alias.                                                   |
@@ -421,6 +421,37 @@ Document response headers with `@responseHeader` and add OpenAPI links with
 export async function POST() {
   return Response.json({ ok: true }, { status: 201 });
 }
+```
+
+The status may also be a range such as `2XX`, which adds the header to every 2xx response
+of the operation (and to a `2XX` response, if there is one). Responses that are themselves a
+`$ref`, such as the shared ones from `responseSets`, are left alone.
+
+To reuse one header definition across operations, declare it once under `components.headers`
+in the config (or in `schemaFiles`) and reference it instead of a type. The reference is
+emitted as a `$ref`, so its description comes from the component:
+
+```ts
+// openapi-gen.config.ts
+export default defineConfig({
+  components: {
+    headers: {
+      RateLimit: {
+        description: "Remaining quota for the current window",
+        schema: { type: "string" },
+      },
+    },
+  },
+});
+```
+
+```ts
+/**
+ * List reports
+ * @response ReportList
+ * @responseHeader 2XX RateLimit #/components/headers/RateLimit
+ * @openapi
+ */
 ```
 
 ## Webhooks and callbacks
