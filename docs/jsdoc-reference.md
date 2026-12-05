@@ -13,8 +13,8 @@ explicit `@response` metadata always wins over inferred responses.
 
 | Tag                       | Purpose                                                                                                                          |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `@description`            | Operation description                                                                                                            |
-| `@summary`                | Operation summary (overrides the first JSDoc line)                                                                               |
+| `@description`            | Operation description (overrides any prose after the summary)                                                                    |
+| `@summary`                | Operation summary (overrides the first paragraph; a wrapped paragraph keeps its first sentence)                                  |
 | `@operationId`            | Override the generated operation ID                                                                                              |
 | `@path`                   | Path parameter schema or type (`in: path`). `@pathParams` remains an alias.                                                      |
 | `@query`                  | Query parameter schema or type (`in: query`). `@params` and `@queryParams` remain aliases.                                       |
