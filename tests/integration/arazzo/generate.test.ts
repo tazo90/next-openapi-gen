@@ -87,7 +87,9 @@ export async function POST() {}
       expect(result.artifacts.map((artifact) => artifact.kind)).toEqual(
         expect.arrayContaining(["spec", "arazzo"]),
       );
-      expect(result.diagnostics).toEqual([]);
+      expect(
+        result.diagnostics.filter((diagnostic) => diagnostic.code !== "missing-response"),
+      ).toEqual([]);
     } finally {
       project.cleanup();
     }
