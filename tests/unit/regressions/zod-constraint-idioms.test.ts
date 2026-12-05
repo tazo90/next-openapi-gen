@@ -30,12 +30,12 @@ describe("Zod constraint and idiom regressions", () => {
     return { schemas, diagnostics: diagnostics.getAll() };
   }
 
-  function finalizeSchema(version: "3.0" | "3.1", schema: OpenApiSchema) {
+  function finalizeSchema(version: "3.0" | "3.1", schema: OpenApiSchema | undefined) {
     const finalized = getOpenApiVersionProcessor(version).finalize({
       openapi: version === "3.0" ? "3.0.0" : "3.1.0",
       info: { title: "Fixture", version: "1.0.0" },
       paths: {},
-      components: { schemas: { Bounded: schema } },
+      components: { schemas: { Bounded: schema ?? {} } },
     });
     return finalized.components?.schemas?.Bounded;
   }
@@ -55,12 +55,12 @@ describe("Zod constraint and idiom regressions", () => {
     expect(schemas.Inclusive).toEqual({ type: "number", minimum: 1, maximum: 5 });
     expect(diagnostics).toEqual([]);
 
-    expect(finalizeSchema("3.1", schemas.Bounded!)).toEqual({
+    expect(finalizeSchema("3.1", schemas.Bounded)).toEqual({
       type: "number",
       exclusiveMinimum: 1,
       exclusiveMaximum: 5,
     });
-    expect(finalizeSchema("3.0", schemas.Bounded!)).toEqual({
+    expect(finalizeSchema("3.0", schemas.Bounded)).toEqual({
       type: "number",
       minimum: 1,
       exclusiveMinimum: true,
