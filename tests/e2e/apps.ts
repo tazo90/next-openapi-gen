@@ -146,7 +146,7 @@ const E2E_APPS: readonly E2EAppConfig[] = [
     docsText: ["Mixed Schema Types API", "Download OpenAPI Document"],
     generateCommand: "pnpm --dir apps/next-app-mixed-schemas run generate",
     openApiFile: "apps/next-app-mixed-schemas/public/openapi.json",
-    openApiPaths: [],
+    openApiPaths: ["/support/tickets", "/support/tickets/{ticketId}"],
     port: 3107,
     startCommand:
       "pnpm --dir apps/next-app-mixed-schemas exec next start --hostname localhost --port 3107",

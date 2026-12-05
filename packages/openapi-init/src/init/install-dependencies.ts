@@ -47,10 +47,10 @@ export async function installDependencies(
   const schemaTypes = Array.isArray(schema) ? schema : [schema];
 
   for (const schemaType of schemaTypes) {
-    if (schemaType === "zod" && !(await hasDependency("zod"))) {
-      spinner.succeed("Installing zod...");
-      await execPromise(`${installCmd} zod`);
-      spinner.succeed("Successfully installed zod.");
+    if ((schemaType === "zod" || schemaType === "valibot") && !(await hasDependency(schemaType))) {
+      spinner.succeed(`Installing ${schemaType}...`);
+      await execPromise(`${installCmd} ${schemaType}`);
+      spinner.succeed(`Successfully installed ${schemaType}.`);
     } else if (schemaType === "typescript" && !(await hasDependency("typescript"))) {
       const devFlag = packageManager === "npm" ? "--save-dev" : "-D";
       spinner.succeed("Installing typescript...");

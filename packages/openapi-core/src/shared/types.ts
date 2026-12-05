@@ -59,7 +59,7 @@ export { OPENAPI_HTTP_METHODS } from "../openapi/document-types.js";
 export type ResponseSetDefinition = string[];
 export type ResponseSets = Record<string, ResponseSetDefinition>;
 
-export type SchemaType = "typescript" | "zod";
+export type SchemaType = "typescript" | "zod" | "valibot";
 export type RouterType = "app" | "pages";
 export type OpenApiVersion = "3.0" | "3.1" | "3.2" | "3.3-preview";
 export type DiagnosticSeverity = "info" | "warning" | "error";

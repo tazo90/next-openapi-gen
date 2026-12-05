@@ -324,11 +324,51 @@ function getSearchParamName(node: t.CallExpression): string | null {
   return t.isStringLiteral(firstArgument) ? firstArgument.value : null;
 }
 
+const SCHEMA_FIRST_PARSE_FUNCTIONS = new Set([
+  "parse",
+  "safeParse",
+  "parseAsync",
+  "safeParseAsync",
+]);
+
+/**
+ * Valibot-style parsing takes the schema first: `v.parse(Schema, input)`, or `parse(Schema, input)`
+ * with a named import.
+ */
+function getSchemaFirstParsedSchema(
+  node: t.CallExpression,
+  aliases: Map<string, HandlerValueSource>,
+  options: HandlerInsightOptions,
+): { schemaName: string; source: HandlerValueSource } | null {
+  const callee = node.callee;
+  const functionName = t.isIdentifier(callee)
+    ? callee.name
+    : t.isMemberExpression(callee) && t.isIdentifier(callee.property)
+      ? callee.property.name
+      : null;
+  if (!functionName || !SCHEMA_FIRST_PARSE_FUNCTIONS.has(functionName)) {
+    return null;
+  }
+
+  const [schemaArgument, inputArgument] = node.arguments;
+  if (!t.isIdentifier(schemaArgument) || !inputArgument || !t.isExpression(inputArgument)) {
+    return null;
+  }
+
+  const source = getHandlerValueSource(inputArgument, aliases, options);
+  return source ? { schemaName: schemaArgument.name, source } : null;
+}
+
 function getParsedSchemaFromCall(
   node: t.CallExpression,
   aliases: Map<string, HandlerValueSource>,
   options: HandlerInsightOptions,
 ): { schemaName: string; source: HandlerValueSource } | null {
+  const schemaFirst = getSchemaFirstParsedSchema(node, aliases, options);
+  if (schemaFirst) {
+    return schemaFirst;
+  }
+
   if (!t.isMemberExpression(node.callee) || !t.isIdentifier(node.callee.property)) {
     return null;
   }

@@ -34,6 +34,27 @@ describe("collectHandlerInsights", () => {
     expect(insights.requiresTypeScriptChecker).toBe(false);
   });
 
+  it("infers request schemas from schema-first parse calls such as Valibot's", () => {
+    const insights = collectHandlerInsights(
+      getExportedHandler(`
+        export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+          const body = v.parse(CreateOrderSchema, await request.json());
+          const query = safeParseAsync(OrderQuerySchema, request.nextUrl.searchParams);
+          const path = v.safeParse(OrderParamsSchema, await params);
+          v.parse(IgnoredSchema);
+          v.parse(schemas.Nested, body);
+          v.is(GuardSchema, body);
+          return Response.json(body);
+        }
+      `),
+      { hasPathParams: true },
+    );
+
+    expect(insights.inferredBodyType).toBe("CreateOrderSchema");
+    expect(insights.inferredQueryParamsType).toBe("OrderQuerySchema");
+    expect(insights.inferredPathParamsType).toBe("OrderParamsSchema");
+  });
+
   it("infers Response.json status and query param names", () => {
     const insights = collectHandlerInsights(
       getExportedHandler(`

@@ -72,7 +72,7 @@
   },
   "apiDir": "./src/app/api",
   "schemaDir": ["./src/schemas", "./src/types"],
-  "schemaType": ["zod", "typescript"],
+  "schemaType": ["zod", "valibot", "typescript"],
   "schemaFiles": ["./src/schemas/custom-schemas.yaml"],
   "docsUrl": "api-docs",
   "ui": "scalar",
