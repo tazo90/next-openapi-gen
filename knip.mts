@@ -44,7 +44,7 @@ const config = {
   workspaces: {
     ".": {
       entry: ["*.{json,ts,mts,cts}", ".github/workflows/*.{yml,yaml}"],
-      project: ["*.{json,ts,mts,cts}", ".github/workflows/*.{yml,yaml}"],
+      project: ["*.{json,ts,mts,cts}", ".github/workflows/*.{yml,yaml}", "tests/helpers/*.ts"],
       commitlint: true,
       "github-actions": true,
       "lint-staged": true,
