@@ -481,12 +481,18 @@ function parseResponseHeaderTags(commentValue: string): import("./types.js").JSD
   const headers: import("./types.js").JSDocResponseHeader[] = [];
   for (const match of matches) {
     const raw = (match[1] as string).trim();
-    // format: <status> <name> <schemaRef|primitiveType> [description...]
+    // format: <status> <name> <schemaRef|primitiveType|#/components/headers/Name> [description...]
     const tokens = raw.split(/\s+/);
     if (tokens.length < 3 || !tokens[0] || !tokens[1] || !tokens[2]) {
       continue;
     }
     const [status, name, type, ...rest] = tokens;
+    if (type.startsWith("#/components/headers/")) {
+      // A Reference Object allows no siblings in OpenAPI 3.0, so the referenced header
+      // carries its own description.
+      headers.push({ status, name, ref: type });
+      continue;
+    }
     const description = rest.length > 0 ? rest.join(" ") : undefined;
     const schema = parameterTypeTokenToSchema(type);
     const header: import("./types.js").JSDocResponseHeader = { status, name };

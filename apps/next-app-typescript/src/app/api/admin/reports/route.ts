@@ -11,6 +11,8 @@ import { NextRequest, NextResponse } from "next/server";
  * @response 4XX:ErrorResponse:Any client error
  * @response 5XX:ErrorResponse:Any server error
  * @responseHeader 200 X-Request-Id string Request identifier for tracing
+ * @responseHeader 2XX RateLimit #/components/headers/RateLimit
+ * @responseHeader 2XX RateLimit-Policy #/components/headers/RateLimit-Policy
  * @security BearerAuth, ApiKeyAuth:read:reports|write:reports
  * @servers https://admin.example.com/v1, https://admin-eu.example.com/v1
  * @externalDocs https://docs.example.com/admin/reports Admin report runbook
@@ -29,6 +31,8 @@ export async function GET(_request: NextRequest) {
  * @body CreateAdminReportBody
  * @response 202:AdminReport:Report generation queued
  * @responseHeader 202 Location string URL where the generated report will be available
+ * @responseHeader 2XX RateLimit #/components/headers/RateLimit
+ * @responseHeader 2XX RateLimit-Policy #/components/headers/RateLimit-Policy
  * @link 202 listReports tsListAdminReports
  * @security BearerAuth, ApiKeyAuth:write:reports
  * @operationId tsCreateAdminReport
