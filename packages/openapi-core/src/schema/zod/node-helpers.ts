@@ -66,6 +66,24 @@ function addUnresolvedEnumDiagnostic(
  * Values of an inline `z.enum([...])` array. Spreads of named const arrays are resolved;
  * any other non-literal element makes the whole array unresolved.
  */
+/**
+ * Render a simple expression (`name`, `a.b.c`, `...a.b`) for a diagnostic message, or
+ * `undefined` when it is anything more complex.
+ */
+export function describeExpression(node: t.Node | null | undefined): string | undefined {
+  if (!node) return undefined;
+  if (t.isIdentifier(node)) return node.name;
+  if (t.isSpreadElement(node)) {
+    const inner = describeExpression(node.argument);
+    return inner ? `...${inner}` : undefined;
+  }
+  if (t.isMemberExpression(node) && !node.computed && t.isIdentifier(node.property)) {
+    const object = describeExpression(node.object);
+    return object ? `${object}.${node.property.name}` : undefined;
+  }
+  return undefined;
+}
+
 function readEnumArrayValues(
   array: t.ArrayExpression,
   context: PrimitiveHelperContext,
@@ -79,7 +97,7 @@ function readEnumArrayValues(
       if (!spread) return { unresolved: element.argument.name };
       values.push(...spread);
     } else {
-      return { unresolved: element && t.isIdentifier(element) ? element.name : undefined };
+      return { unresolved: describeExpression(element) };
     }
   }
   return { values };
