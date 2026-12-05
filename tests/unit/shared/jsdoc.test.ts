@@ -5,6 +5,7 @@ import traverseModule from "@babel/traverse";
 import { describe, expect, it } from "vitest";
 
 import {
+  extractDescriptionFromComments,
   cleanComment,
   extractInternalFlagFromComments,
   extractSchemaIdFromComments,
@@ -816,5 +817,32 @@ describe("extractInternalFlagFromComments leftover", () => {
         { type: "CommentBlock", value: "* @id MySchema\n * @internal " },
       ]),
     ).toBe(true);
+  });
+});
+
+describe("extractDescriptionFromComments", () => {
+  it("returns the prose of the last JSDoc block before its first tag", () => {
+    expect(
+      extractDescriptionFromComments([
+        { type: "CommentBlock", value: "* Earlier block. " },
+        {
+          type: "CommentBlock",
+          value: "*\n * First line.\n *\n * Second paragraph.\n * @deprecated\n * after ",
+        },
+      ]),
+    ).toBe("First line.\n\nSecond paragraph.");
+  });
+
+  it("ignores line comments, plain block comments and tag-only blocks", () => {
+    expect(extractDescriptionFromComments(undefined)).toBeUndefined();
+    expect(
+      extractDescriptionFromComments([{ type: "CommentLine", value: " note" }]),
+    ).toBeUndefined();
+    expect(
+      extractDescriptionFromComments([{ type: "CommentBlock", value: " plain " }]),
+    ).toBeUndefined();
+    expect(
+      extractDescriptionFromComments([{ type: "CommentBlock", value: "* @internal " }]),
+    ).toBeUndefined();
   });
 });
