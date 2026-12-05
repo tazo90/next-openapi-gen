@@ -338,6 +338,7 @@ cache semantics, Overlay, and Arazzo, see the
 | `@requestContentType` / `@contentType` | Request content type such as `multipart/form-data`                                                      |
 | `@examples`                            | Request, response, querystring, query, header, and cookie examples                                      |
 | `@openapi`                             | Explicit inclusion marker when `includeOpenApiRoutes` is enabled                                        |
+| `@x-<name>`                            | Operation vendor extension (`x-<name>`); JSON, comma list, or string value                              |
 | `@openapi-override`                    | Deep-merge extra OpenAPI fields onto the operation                                                      |
 | `@ignore`                              | Exclude a route from generation                                                                         |
 | `@internal`                            | Exclude a schema/type declaration from `components/schemas`                                             |

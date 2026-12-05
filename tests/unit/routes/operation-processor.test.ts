@@ -702,6 +702,38 @@ describe("OperationProcessor", () => {
     expect((result.definition as Record<string, unknown>)["x-rate-limit"]).toBe(100);
   });
 
+  it("emits @x-<name> vendor extensions on the operation, below @openapi-override", () => {
+    const schemaProcessor = {
+      getSchemaContent: vi.fn<MockFn>(() => ({})),
+      createRequestParamsSchema: vi.fn<MockFn>(() => []),
+      createDefaultPathParamsSchema: vi.fn<MockFn>(),
+      detectContentType: vi.fn<MockFn>(),
+      createRequestBodySchema: vi.fn<MockFn>(),
+      createResponseSchema: vi.fn<MockFn>(() => ({ 200: { description: "OK" } })),
+      ensureSchemaResolved: vi.fn<MockFn>(),
+      getSchemaReferenceName: vi.fn<MockFn>((name: string) => name),
+    };
+    const responseProcessor = {
+      supportsRequestBody: vi.fn<MockFn>(() => false),
+      processResponses: vi.fn<MockFn>(() => ({ 200: { description: "OK" } })),
+    };
+
+    const processor = new OperationProcessor(schemaProcessor, responseProcessor);
+    const result = processor.processOperation("GET", "/reports", {
+      tag: "Reports",
+      extensions: {
+        "x-required-permissions": ["reports:read"],
+        "x-rate-limit": 100,
+      },
+      openapiOverride: { "x-rate-limit": 50 },
+    });
+
+    expect(result.definition).toMatchObject({
+      "x-required-permissions": ["reports:read"],
+      "x-rate-limit": 50,
+    });
+  });
+
   it("@openapi-override requestBody.required merges without destroying content", () => {
     const schemaProcessor = {
       getSchemaContent: vi.fn<MockFn>(() => ({

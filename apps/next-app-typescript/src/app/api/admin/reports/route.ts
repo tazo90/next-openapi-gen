@@ -15,6 +15,8 @@ import { NextRequest, NextResponse } from "next/server";
  * @servers https://admin.example.com/v1, https://admin-eu.example.com/v1
  * @externalDocs https://docs.example.com/admin/reports Admin report runbook
  * @operationId tsListAdminReports
+ * @x-required-permissions reports:read
+ * @x-oauth-scopes reports.read, admin
  * @openapi
  */
 export async function GET(_request: NextRequest) {
@@ -32,6 +34,8 @@ export async function GET(_request: NextRequest) {
  * @link 202 listReports tsListAdminReports
  * @security BearerAuth, ApiKeyAuth:write:reports
  * @operationId tsCreateAdminReport
+ * @x-required-permissions reports:write
+ * @x-audit {"event":"admin.report.created","retainDays":365}
  * @openapi
  */
 export async function POST(_request: NextRequest) {
