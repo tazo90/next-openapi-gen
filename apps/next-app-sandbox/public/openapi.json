@@ -316,10 +316,12 @@
             ]
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           }
         },
         "required": [
@@ -392,10 +394,12 @@
                   ]
                 },
                 "createdAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 },
                 "updatedAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 }
               },
               "required": [
@@ -540,10 +544,12 @@
             "type": "boolean"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           }
         },
         "required": [
@@ -607,10 +613,12 @@
                   "type": "boolean"
                 },
                 "createdAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 },
                 "updatedAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 }
               },
               "required": [
@@ -801,16 +809,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -821,16 +826,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -841,16 +843,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -861,16 +860,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -881,16 +877,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -901,16 +894,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -921,16 +911,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -941,16 +928,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -961,16 +945,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -981,16 +962,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -1001,16 +979,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -1021,16 +996,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -1041,16 +1013,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -1061,16 +1030,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -1081,16 +1047,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -1101,16 +1064,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -1121,16 +1081,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -1141,16 +1098,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -1161,16 +1115,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -1181,16 +1132,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -1201,16 +1149,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -1221,16 +1166,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -1241,16 +1183,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -1261,16 +1200,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -1281,16 +1217,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         },
         "required": [
@@ -1321,10 +1254,12 @@
             ]
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           }
         },
         "required": [
@@ -1397,10 +1332,12 @@
                   ]
                 },
                 "createdAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 },
                 "updatedAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 }
               },
               "required": [
@@ -1476,10 +1413,12 @@
             "type": "boolean"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           }
         },
         "required": [
@@ -1543,10 +1482,12 @@
                   "type": "boolean"
                 },
                 "createdAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 },
                 "updatedAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 }
               },
               "required": [
@@ -2075,10 +2016,12 @@
             ]
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           }
         },
         "required": [
@@ -2151,10 +2094,12 @@
                   ]
                 },
                 "createdAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 },
                 "updatedAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 }
               },
               "required": [
@@ -2200,10 +2145,12 @@
             "type": "boolean"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           }
         },
         "required": [
@@ -2267,10 +2214,12 @@
                   "type": "boolean"
                 },
                 "createdAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 },
                 "updatedAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 }
               },
               "required": [
@@ -3082,10 +3031,12 @@
             "type": "boolean"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           }
         },
         "required": [
@@ -3149,10 +3100,12 @@
                   "type": "boolean"
                 },
                 "createdAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 },
                 "updatedAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 }
               },
               "required": [
@@ -3325,10 +3278,12 @@
             "type": "boolean"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           }
         },
         "required": [
@@ -3396,10 +3351,12 @@
                   "type": "boolean"
                 },
                 "createdAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 },
                 "updatedAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 }
               },
               "required": [
@@ -3444,10 +3401,12 @@
             "type": "boolean"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           }
         },
         "required": [
@@ -3511,10 +3470,12 @@
                   "type": "boolean"
                 },
                 "createdAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 },
                 "updatedAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 }
               },
               "required": [
@@ -3551,16 +3512,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3568,16 +3526,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3585,16 +3540,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3602,16 +3554,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3619,16 +3568,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3636,16 +3582,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3653,16 +3596,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3670,16 +3610,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3687,16 +3624,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3704,16 +3638,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3721,16 +3652,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3738,16 +3666,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3755,16 +3680,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3772,16 +3694,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3789,16 +3708,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3806,16 +3722,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3823,16 +3736,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3840,16 +3750,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3857,16 +3764,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3874,16 +3778,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3891,16 +3792,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3908,16 +3806,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3925,16 +3820,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3942,16 +3834,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },
@@ -3959,16 +3848,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "active": {
-            "type": "boolean",
-            "nullable": true
+            "type": "boolean"
           }
         }
       },

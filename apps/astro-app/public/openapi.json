@@ -97,10 +97,7 @@
         "type": "object",
         "properties": {
           "email": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           }
         }
       },

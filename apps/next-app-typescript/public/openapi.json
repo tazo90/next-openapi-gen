@@ -245,7 +245,7 @@
         ]
       },
       "ApiResponse": {
-        "oneOf": [
+        "anyOf": [
           {
             "type": "object",
             "properties": {
@@ -370,10 +370,12 @@
             ]
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           }
         },
         "required": [
@@ -446,10 +448,12 @@
                   ]
                 },
                 "createdAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 },
                 "updatedAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 }
               },
               "required": [
@@ -592,7 +596,19 @@
       },
       "BillingRequestHeaders": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "X-Tenant-Id": {
+            "type": "string",
+            "description": "Tenant identifier"
+          },
+          "Idempotency-Key": {
+            "type": "string",
+            "description": "Idempotency key (optional)"
+          }
+        },
+        "required": [
+          "X-Tenant-Id"
+        ]
       },
       "CatalogItemEntity": {
         "type": "object",
@@ -610,10 +626,12 @@
             "type": "boolean"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           }
         },
         "required": [
@@ -677,10 +695,12 @@
                   "type": "boolean"
                 },
                 "createdAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 },
                 "updatedAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 }
               },
               "required": [
@@ -1518,8 +1538,7 @@
               "financial",
               "usage",
               "audit"
-            ],
-            "nullable": false
+            ]
           },
           "format": {
             "type": "string",
@@ -1528,13 +1547,11 @@
               "json",
               "parquet"
             ],
-            "description": "-override { \"format\": \"email\", \"maxLength\": 320 }",
-            "nullable": false
+            "description": "-override { \"format\": \"email\", \"maxLength\": 320 }"
           },
           "notify": {
             "type": "string",
             "description": "-override { \"format\": \"email\", \"maxLength\": 320 }",
-            "nullable": false,
             "format": "email",
             "maxLength": 320
           }
@@ -1549,20 +1566,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -1573,20 +1583,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -1597,20 +1600,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -1621,20 +1617,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -1646,34 +1635,24 @@
         "properties": {
           "content": {
             "type": "string",
-            "description": "Comment content",
-            "nullable": false
+            "description": "Comment content"
           },
           "attachmentIds": {
-            "type": [
-              "array",
-              "null"
-            ],
+            "type": "array",
             "items": {
               "type": "string"
             },
             "description": "IDs of previously uploaded attachments"
           },
           "mentions": {
-            "type": [
-              "array",
-              "null"
-            ],
+            "type": "array",
             "items": {
               "type": "string"
             },
             "description": "User IDs mentioned in the comment"
           },
           "replyTo": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": "string",
             "description": "Parent comment ID if this is a reply"
           }
         },
@@ -1685,20 +1664,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -1902,20 +1874,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -1926,20 +1891,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -1950,20 +1908,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -1974,20 +1925,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -2002,20 +1946,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -2026,20 +1963,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -2050,20 +1980,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -2074,20 +1997,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -2098,20 +2014,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -2122,20 +2031,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -2192,20 +2094,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -2239,14 +2134,10 @@
             "required": [
               "name",
               "price"
-            ],
-            "nullable": false
+            ]
           },
           "options": {
-            "type": [
-              "object",
-              "null"
-            ],
+            "type": "object",
             "properties": {
               "notify": {
                 "type": "boolean"
@@ -2280,20 +2171,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -2304,20 +2188,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -2328,18 +2205,15 @@
         "type": "object",
         "properties": {
           "title": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "from": {
             "type": "string",
-            "description": "start date (ISO 8601)",
-            "nullable": false
+            "description": "start date (ISO 8601)"
           },
           "to": {
             "type": "string",
-            "description": "end date (ISO 8601)",
-            "nullable": false
+            "description": "end date (ISO 8601)"
           }
         },
         "required": [
@@ -2352,20 +2226,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -2376,20 +2243,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -2400,20 +2260,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -2424,20 +2277,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -2448,20 +2294,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -2472,20 +2311,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -2496,20 +2328,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -2543,10 +2368,12 @@
             ]
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           }
         },
         "required": [
@@ -2619,10 +2446,12 @@
                   ]
                 },
                 "createdAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 },
                 "updatedAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 }
               },
               "required": [
@@ -2684,10 +2513,12 @@
             "type": "boolean"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           }
         },
         "required": [
@@ -2751,10 +2582,12 @@
                   "type": "boolean"
                 },
                 "createdAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 },
                 "updatedAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 }
               },
               "required": [
@@ -2889,23 +2722,19 @@
             "type": "string",
             "enum": [
               "email"
-            ],
-            "nullable": false
+            ]
           },
           "to": {
             "type": "string",
-            "description": "Recipient email address",
-            "nullable": false
+            "description": "Recipient email address"
           },
           "subject": {
             "type": "string",
-            "description": "Email subject",
-            "nullable": false
+            "description": "Email subject"
           },
           "body": {
             "type": "string",
-            "description": "Email body content",
-            "nullable": false
+            "description": "Email body content"
           }
         },
         "required": [
@@ -3077,7 +2906,8 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "-override { \"format\": \"email\", \"maxLength\": 320 }"
+            "description": "-override { \"format\": \"email\", \"maxLength\": 320 }",
+            "readOnly": true
           },
           "customerEmail": {
             "type": "string",
@@ -3100,10 +2930,18 @@
             ]
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           }
         },
-        "readOnly": true
+        "readOnly": true,
+        "required": [
+          "id",
+          "customerEmail",
+          "amountMinor",
+          "status",
+          "createdAt"
+        ]
       },
       "InvoiceEntity": {
         "type": "object",
@@ -3144,7 +2982,8 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "-override { \"format\": \"email\", \"maxLength\": 320 }"
+            "description": "-override { \"format\": \"email\", \"maxLength\": 320 }",
+            "readOnly": true
           },
           "customerEmail": {
             "type": "string",
@@ -3167,9 +3006,17 @@
             ]
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           }
-        }
+        },
+        "required": [
+          "id",
+          "customerEmail",
+          "amountMinor",
+          "status",
+          "createdAt"
+        ]
       },
       "InvoiceListQuery": {
         "type": "object",
@@ -3270,7 +3117,8 @@
               "properties": {
                 "id": {
                   "type": "string",
-                  "description": "-override { \"format\": \"email\", \"maxLength\": 320 }"
+                  "description": "-override { \"format\": \"email\", \"maxLength\": 320 }",
+                  "readOnly": true
                 },
                 "customerEmail": {
                   "type": "string",
@@ -3293,9 +3141,17 @@
                   ]
                 },
                 "createdAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 }
-              }
+              },
+              "required": [
+                "id",
+                "customerEmail",
+                "amountMinor",
+                "status",
+                "createdAt"
+              ]
             }
           },
           "total": {
@@ -3353,13 +3209,11 @@
         "properties": {
           "email": {
             "type": "string",
-            "description": "user email",
-            "nullable": false
+            "description": "user email"
           },
           "password": {
             "type": "string",
-            "description": "user password",
-            "nullable": false
+            "description": "user password"
           }
         },
         "required": [
@@ -3487,71 +3341,8 @@
         "type": "object",
         "properties": {}
       },
-      "MyApiSuccessResponseBody": {
-        "type": "object",
-        "properties": {
-          "success": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          },
-          "httpCode": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "success",
-          "httpCode"
-        ]
-      },
-      "MyApiSuccessResponseBody<LLMSResponse>": {
-        "type": "object",
-        "properties": {
-          "llms": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "provider": {
-                  "type": "string"
-                },
-                "isDefault": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "id",
-                "name",
-                "provider",
-                "isDefault"
-              ]
-            }
-          },
-          "success": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          },
-          "httpCode": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "llms",
-          "success",
-          "httpCode"
-        ]
-      },
       "Notification": {
-        "oneOf": [
+        "anyOf": [
           {
             "type": "object",
             "properties": {
@@ -3559,23 +3350,19 @@
                 "type": "string",
                 "enum": [
                   "email"
-                ],
-                "nullable": false
+                ]
               },
               "to": {
                 "type": "string",
-                "description": "Recipient email address",
-                "nullable": false
+                "description": "Recipient email address"
               },
               "subject": {
                 "type": "string",
-                "description": "Email subject",
-                "nullable": false
+                "description": "Email subject"
               },
               "body": {
                 "type": "string",
-                "description": "Email body content",
-                "nullable": false
+                "description": "Email body content"
               }
             },
             "required": [
@@ -3592,18 +3379,15 @@
                 "type": "string",
                 "enum": [
                   "sms"
-                ],
-                "nullable": false
+                ]
               },
               "phoneNumber": {
                 "type": "string",
-                "description": "Phone number with country code (e.g., +1234567890)",
-                "nullable": false
+                "description": "Phone number with country code (e.g., +1234567890)"
               },
               "message": {
                 "type": "string",
-                "description": "SMS message (max 160 characters)",
-                "nullable": false
+                "description": "SMS message (max 160 characters)"
               }
             },
             "required": [
@@ -3619,23 +3403,19 @@
                 "type": "string",
                 "enum": [
                   "push"
-                ],
-                "nullable": false
+                ]
               },
               "deviceId": {
                 "type": "string",
-                "description": "Device identifier for push notification",
-                "nullable": false
+                "description": "Device identifier for push notification"
               },
               "title": {
                 "type": "string",
-                "description": "Notification title",
-                "nullable": false
+                "description": "Notification title"
               },
               "body": {
                 "type": "string",
-                "description": "Notification body",
-                "nullable": false
+                "description": "Notification body"
               }
             },
             "required": [
@@ -3671,10 +3451,12 @@
             ]
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           }
         },
         "required": [
@@ -3747,10 +3529,12 @@
                   ]
                 },
                 "createdAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 },
                 "updatedAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 }
               },
               "required": [
@@ -3796,10 +3580,12 @@
             "type": "boolean"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           }
         },
         "required": [
@@ -3863,10 +3649,12 @@
                   "type": "boolean"
                 },
                 "createdAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 },
                 "updatedAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 }
               },
               "required": [
@@ -4462,23 +4250,19 @@
             "type": "string",
             "enum": [
               "push"
-            ],
-            "nullable": false
+            ]
           },
           "deviceId": {
             "type": "string",
-            "description": "Device identifier for push notification",
-            "nullable": false
+            "description": "Device identifier for push notification"
           },
           "title": {
             "type": "string",
-            "description": "Notification title",
-            "nullable": false
+            "description": "Notification title"
           },
           "body": {
             "type": "string",
-            "description": "Notification body",
-            "nullable": false
+            "description": "Notification body"
           }
         },
         "required": [
@@ -4775,16 +4559,10 @@
         "type": "object",
         "properties": {
           "extendMinutes": {
-            "type": [
-              "number",
-              "null"
-            ]
+            "type": "number"
           },
           "revokeReason": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           }
         }
       },
@@ -4804,10 +4582,12 @@
             "type": "boolean"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           }
         },
         "required": [
@@ -4936,10 +4716,12 @@
                   "type": "boolean"
                 },
                 "createdAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 },
                 "updatedAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 }
               },
               "required": [
@@ -5019,18 +4801,15 @@
             "type": "string",
             "enum": [
               "sms"
-            ],
-            "nullable": false
+            ]
           },
           "phoneNumber": {
             "type": "string",
-            "description": "Phone number with country code (e.g., +1234567890)",
-            "nullable": false
+            "description": "Phone number with country code (e.g., +1234567890)"
           },
           "message": {
             "type": "string",
-            "description": "SMS message (max 160 characters)",
-            "nullable": false
+            "description": "SMS message (max 160 characters)"
           }
         },
         "required": [
@@ -5215,10 +4994,12 @@
             "type": "boolean"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           }
         },
         "required": [
@@ -5286,10 +5067,12 @@
                   "type": "boolean"
                 },
                 "createdAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 },
                 "updatedAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 }
               },
               "required": [
@@ -5334,10 +5117,12 @@
             "type": "boolean"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "readOnly": true
           }
         },
         "required": [
@@ -5401,10 +5186,12 @@
                   "type": "boolean"
                 },
                 "createdAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 },
                 "updatedAt": {
-                  "type": "string"
+                  "type": "string",
+                  "readOnly": true
                 }
               },
               "required": [
@@ -5437,22 +5224,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -5460,22 +5238,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -5483,22 +5252,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -5506,22 +5266,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -5529,47 +5280,32 @@
         "type": "object",
         "properties": {
           "content": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": "string",
             "description": "Updated comment content"
           },
           "addAttachmentIds": {
-            "type": [
-              "array",
-              "null"
-            ],
+            "type": "array",
             "items": {
               "type": "string"
             },
             "description": "IDs of attachments to add"
           },
           "removeAttachmentIds": {
-            "type": [
-              "array",
-              "null"
-            ],
+            "type": "array",
             "items": {
               "type": "string"
             },
             "description": "IDs of attachments to remove"
           },
           "addMentions": {
-            "type": [
-              "array",
-              "null"
-            ],
+            "type": "array",
             "items": {
               "type": "string"
             },
             "description": "User IDs to add to mentions"
           },
           "removeMentions": {
-            "type": [
-              "array",
-              "null"
-            ],
+            "type": "array",
             "items": {
               "type": "string"
             },
@@ -5581,22 +5317,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -5797,22 +5524,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -5820,22 +5538,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -5843,22 +5552,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -5866,22 +5566,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -5889,22 +5580,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -5912,22 +5594,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -5935,22 +5608,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -5958,22 +5622,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -5981,22 +5636,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -6004,22 +5650,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -6027,22 +5664,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -6050,22 +5678,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -6073,22 +5692,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -6096,22 +5706,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -6119,22 +5720,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -6177,8 +5769,7 @@
         "type": "object",
         "properties": {
           "inStock": {
-            "type": "boolean",
-            "nullable": false
+            "type": "boolean"
           }
         },
         "required": [
@@ -6208,22 +5799,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -6231,22 +5813,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -6254,22 +5827,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -6277,22 +5841,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -6300,22 +5855,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "active": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         }
       },
@@ -6325,19 +5871,14 @@
           "file": {
             "type": "string",
             "contentMediaType": "application/octet-stream",
-            "description": "Image file (PNG/JPG, max 5MB)",
-            "nullable": false
+            "description": "Image file (PNG/JPG, max 5MB)"
           },
           "description": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": "string",
             "description": "Image file (PNG/JPG, max 5MB)"
           },
           "category": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           }
         },
         "required": [
@@ -6455,7 +5996,13 @@
             ],
             "description": "User's role in the organization"
           }
-        }
+        },
+        "required": [
+          "id",
+          "name",
+          "avatar",
+          "role"
+        ]
       },
       "WebhookEntity": {
         "type": "object",
@@ -6653,6 +6200,51 @@
           "total",
           "page",
           "limit"
+        ]
+      },
+      "MyApiSuccessResponseBody_LLMSResponse_": {
+        "type": "object",
+        "properties": {
+          "llms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "provider": {
+                  "type": "string"
+                },
+                "isDefault": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "provider",
+                "isDefault"
+              ]
+            }
+          },
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "httpCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "llms",
+          "success",
+          "httpCode"
         ]
       }
     },
@@ -7623,6 +7215,28 @@
             "example": "example"
           },
           {
+            "in": "header",
+            "name": "X-Tenant-Id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Tenant identifier"
+            },
+            "description": "Tenant identifier",
+            "example": "123"
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Idempotency key (optional)"
+            },
+            "description": "Idempotency key (optional)",
+            "example": "example"
+          },
+          {
             "in": "cookie",
             "name": "session",
             "required": true,
@@ -7704,7 +7318,30 @@
         "tags": [
           "Billing"
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Tenant-Id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Tenant identifier"
+            },
+            "description": "Tenant identifier",
+            "example": "123"
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Idempotency key (optional)"
+            },
+            "description": "Idempotency key (optional)",
+            "example": "example"
+          }
+        ],
         "security": [
           {
             "BearerAuth": []
@@ -9492,7 +9129,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MyApiSuccessResponseBody<LLMSResponse>"
+                  "$ref": "#/components/schemas/MyApiSuccessResponseBody_LLMSResponse_"
                 }
               }
             }

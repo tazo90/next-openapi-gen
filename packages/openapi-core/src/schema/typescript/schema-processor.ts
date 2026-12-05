@@ -38,6 +38,7 @@ import {
   detectContentType,
   extractKeysFromLiteralType,
   getExampleForParam,
+  getPropertyKeyName,
   getPropertyOptions,
   mergePropertyOptions,
   getSchemaProcessorErrorMessage,
@@ -45,6 +46,7 @@ import {
   normalizeSchemaTypes,
   parseGenericTypeString,
   splitGenericTypeArguments,
+  toSchemaComponentName,
 } from "./helpers.js";
 import {
   createDefaultPathParamsSchema,
@@ -304,6 +306,31 @@ export class SchemaProcessor {
     for (const filePath of candidateFiles) {
       this.processSchemaFile(filePath, schemaName);
       if (this.openapiDefinitions[schemaName]) {
+        return;
+      }
+    }
+  }
+
+  /**
+   * Collect a declaration into `typeDefinitions` without resolving it into a component.
+   * Used for the base of an instantiated generic, which only resolves with arguments.
+   */
+  private collectSchemaDeclaration(schemaName: string): void {
+    this.ensureSchemaIndex();
+    const candidateFiles = this.schemaDefinitionIndex[schemaName] ?? this.schemaFiles!;
+    for (const filePath of candidateFiles) {
+      try {
+        const ast = this.getParsedSchemaFile(filePath);
+        this.currentFilePath = path.normalize(filePath);
+        this.collectImports(ast, filePath);
+        this.collectTypeDefinitions(ast, schemaName, filePath);
+      } catch (error) {
+        logger.error(
+          `Error processing schema file ${filePath} for schema ${schemaName}: ${getSchemaProcessorErrorMessage(error)}`,
+        );
+        continue;
+      }
+      if (this.typeDefinitions[schemaName]) {
         return;
       }
     }
@@ -663,9 +690,9 @@ export class SchemaProcessor {
         t.isTSInterfaceDeclaration(typeNode)
       ) {
         const properties: Record<string, any> = {};
-        const required: string[] = [];
+        const required = new Set<string>();
 
-        // Handle interface extends clause
+        // `interface B extends A` inherits A's properties and its required keys.
         if (
           t.isTSInterfaceDeclaration(typeNode) &&
           typeNode.extends &&
@@ -676,54 +703,55 @@ export class SchemaProcessor {
             if (extendedSchema.properties) {
               Object.assign(properties, extendedSchema.properties);
             }
+            extendedSchema.required?.forEach((key) => required.add(key));
           });
         }
 
         // Get members from interface declaration body or direct members
         const members = t.isTSInterfaceDeclaration(typeNode)
           ? typeNode.body.body
-          : (typeNode as any).members;
+          : t.isTSInterfaceBody(typeNode)
+            ? typeNode.body
+            : typeNode.members;
 
-        if (members) {
-          let additionalProperties: OpenAPIDefinition | boolean | undefined;
-          (members || []).forEach((member: any) => {
-            if (t.isTSPropertySignature(member) && t.isIdentifier(member.key)) {
-              const propName = member.key.name;
-              const options = getPropertyOptions(member, this.contentType);
+        let additionalProperties: OpenAPIDefinition | boolean | undefined;
+        (members || []).forEach((member: any) => {
+          if (t.isTSPropertySignature(member)) {
+            const propName = getPropertyKeyName(member);
+            if (propName === null) return;
 
-              const property = mergePropertyOptions(
-                this.resolveTSNodeType(member.typeAnnotation?.typeAnnotation),
-                options,
-              );
+            const property = mergePropertyOptions(
+              this.resolveTSNodeType(member.typeAnnotation?.typeAnnotation),
+              getPropertyOptions(member),
+            );
+            if (member.readonly === true) property.readOnly = true;
 
-              applyPropertyOpenApiOverride(member, property);
-              properties[propName] = property;
-              if (!member.optional) {
-                required.push(propName);
-              }
-              return;
+            applyPropertyOpenApiOverride(member, property);
+            properties[propName] = property;
+            // A redeclared member decides for itself whether the key is required.
+            if (member.optional) {
+              required.delete(propName);
+            } else {
+              required.add(propName);
             }
-
-            if (t.isTSIndexSignature(member)) {
-              additionalProperties = member.typeAnnotation?.typeAnnotation
-                ? this.resolveTSNodeType(member.typeAnnotation.typeAnnotation)
-                : true;
-            }
-          });
-
-          const result: OpenAPIDefinition = { type: "object", properties };
-          if (required.length > 0) {
-            result.required = required;
+            return;
           }
-          if (additionalProperties !== undefined) {
-            result.additionalProperties = additionalProperties;
+
+          if (t.isTSIndexSignature(member)) {
+            additionalProperties = member.typeAnnotation?.typeAnnotation
+              ? this.resolveTSNodeType(member.typeAnnotation.typeAnnotation)
+              : true;
           }
-          return result;
+        });
+
+        const result: OpenAPIDefinition = { type: "object", properties };
+        if (required.size > 0) {
+          result.required = [...required];
         }
-
-        return required.length > 0
-          ? { type: "object", properties, required }
-          : { type: "object", properties };
+        if (additionalProperties !== undefined) {
+          result.additionalProperties = additionalProperties;
+        }
+        return result;
       }
 
       if (t.isTSArrayType(typeNode)) {
@@ -1343,6 +1371,10 @@ export class SchemaProcessor {
 
     this.ensureSchemaResolved(baseTypeName, contentType);
 
+    if (baseTypeName.includes("<")) {
+      return toSchemaComponentName(baseTypeName);
+    }
+
     if (this.schemaTypes.includes("zod") && this.zodSchemaConverter) {
       return this.zodSchemaConverter.getSchemaReferenceName(baseTypeName, contentType);
     }
@@ -1361,15 +1393,25 @@ export class SchemaProcessor {
   }
 
   /**
-   * Check if a type name is likely a generic type parameter (e.g., T, U, K, V)
-   * @param {string} typeName - The type name to check
-   * @returns {boolean} - True if it's likely a generic type parameter
+   * Whether `typeName` is a type parameter (the `T` in `interface Page<T>`) rather than a
+   * declared type. Decided by scope, not by spelling: a name with its own declaration
+   * (`interface TUser`) is a type, and any other name counts only when a collected
+   * generic declaration introduces it.
    */
-  private isGenericTypeParameter(typeName: string) {
-    // Common generic type parameter patterns:
-    // - Single uppercase letters (T, U, K, V, etc.)
-    // - TKey, TValue, etc.
-    return /^[A-Z]$|^T[A-Z][a-zA-Z]*$/.test(typeName);
+  private isGenericTypeParameter(typeName: string): boolean {
+    if (this.typeDefinitions[typeName] || this.schemaDefinitionIndex[typeName]?.length) {
+      return false;
+    }
+
+    return Object.values(this.typeDefinitions).some((entry) => {
+      const node = entry?.node ?? entry;
+      return Boolean(
+        node?.typeParameters?.params?.some(
+          (param: { name?: string | { name?: string } }) =>
+            (typeof param.name === "string" ? param.name : param.name?.name) === typeName,
+        ),
+      );
+    });
   }
 
   /**

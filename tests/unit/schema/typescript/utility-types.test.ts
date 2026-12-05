@@ -791,4 +791,84 @@ describe("TypeScript utility type helpers", () => {
       ),
     ).toBeNull();
   });
+
+  it("applies Exclude and Extract to unions that mix literals with other members", () => {
+    const union = {
+      anyOf: [
+        { type: "string", enum: ["approved", "draft"] },
+        { type: "object", properties: { reason: { type: "string" } } },
+      ],
+      nullable: true,
+    };
+    const context = createContext({
+      resolveTSNodeType: () => structuredClone(union),
+      extractKeysFromLiteralType: () => ["approved"],
+    });
+    const call = (name: string) =>
+      resolveUtilityTypeReference(
+        t.tsTypeReference(
+          t.identifier(name),
+          t.tsTypeParameterInstantiation([
+            t.tsTypeReference(t.identifier("Status")),
+            t.tsLiteralType(t.stringLiteral("approved")),
+          ]),
+        ),
+        context,
+      );
+
+    expect(call("Exclude")).toEqual({
+      anyOf: [
+        { type: "string", enum: ["draft"] },
+        { type: "object", properties: { reason: { type: "string" } } },
+      ],
+      nullable: true,
+    });
+    expect(call("Extract")).toEqual({ type: "string", enum: ["approved"], nullable: true });
+
+    const oneOfContext = createContext({
+      resolveTSNodeType: () => ({
+        oneOf: [{ type: "string", enum: ["approved"] }, { type: "number" }],
+      }),
+      extractKeysFromLiteralType: () => ["approved"],
+    });
+    expect(
+      resolveUtilityTypeReference(
+        t.tsTypeReference(
+          t.identifier("Exclude"),
+          t.tsTypeParameterInstantiation([t.tsNumberKeyword(), t.tsNumberKeyword()]),
+        ),
+        oneOfContext,
+      ),
+    ).toEqual({ type: "number" });
+  });
+
+  it("keeps the base type's required keys through Pick and Omit", () => {
+    const context = createContext({
+      resolveTSNodeType: () => ({
+        type: "object",
+        properties: { q: { type: "string" }, page: { type: "number" }, extra: { type: "string" } },
+        required: ["q", "extra"],
+      }),
+      extractKeysFromLiteralType: () => ["q", "page"],
+    });
+    const call = (name: string) =>
+      resolveUtilityTypeReference(
+        t.tsTypeReference(
+          t.identifier(name),
+          t.tsTypeParameterInstantiation([t.tsStringKeyword(), t.tsStringKeyword()]),
+        ),
+        context,
+      );
+
+    expect(call("Pick")).toEqual({
+      type: "object",
+      properties: { q: { type: "string" }, page: { type: "number" } },
+      required: ["q"],
+    });
+    expect(call("Omit")).toEqual({
+      type: "object",
+      properties: { extra: { type: "string" } },
+      required: ["extra"],
+    });
+  });
 });

@@ -282,7 +282,10 @@ function resolvePickOmitUtility(
         });
       }
 
-      return { type: "object", properties };
+      const required = baseType.required?.filter((key) => key in properties) ?? [];
+      return required.length > 0
+        ? { type: "object", properties, required }
+        : { type: "object", properties };
     }
   }
 
@@ -291,6 +294,46 @@ function resolvePickOmitUtility(
   }
 
   return { type: "object" };
+}
+
+/**
+ * `Exclude<T, "a">` / `Extract<T, "a">` for string-literal filters. Applies to a plain
+ * enum and to the members of a union that mixes literals with other types
+ * (`"approved" | { type: "denied" }`). For `Extract`, only literal members can match a
+ * literal filter, so the other members are dropped.
+ */
+function filterUnionByLiterals(
+  base: OpenAPIDefinition,
+  filterValues: Set<string>,
+  typeName: "Exclude" | "Extract",
+): OpenAPIDefinition {
+  const keep = (value: unknown) =>
+    typeName === "Exclude"
+      ? !(typeof value === "string" && filterValues.has(value))
+      : typeof value === "string" && filterValues.has(value);
+
+  if (base.enum) {
+    return { ...base, enum: base.enum.filter(keep) };
+  }
+
+  const unionKey = base.anyOf ? "anyOf" : base.oneOf ? "oneOf" : null;
+  if (!unionKey) {
+    return base;
+  }
+
+  const members = (base[unionKey] as OpenAPIDefinition[]).flatMap((member) => {
+    if (!member.enum) {
+      return typeName === "Exclude" ? [member] : [];
+    }
+    const values = member.enum.filter(keep);
+    return values.length > 0 ? [{ ...member, enum: values }] : [];
+  });
+
+  const { [unionKey]: _members, ...rest } = base;
+  if (members.length === 1) {
+    return { ...members[0], ...rest };
+  }
+  return { ...rest, [unionKey]: members };
 }
 
 export function resolveUtilityTypeReference(
@@ -350,15 +393,8 @@ export function resolveUtilityTypeReference(
       const base = context.resolveTSNodeType(node.typeParameters.params[0]);
       const filterNode = node.typeParameters.params[1];
       const filterValues = new Set(context.extractKeysFromLiteralType(filterNode));
-      if (base?.enum && filterValues.size > 0) {
-        const stringValues = base.enum.filter(
-          (value: unknown): value is string => typeof value === "string",
-        );
-        const filtered =
-          typeName === "Exclude"
-            ? stringValues.filter((value) => !filterValues.has(value))
-            : stringValues.filter((value) => filterValues.has(value));
-        return { ...base, enum: filtered };
+      if (base && filterValues.size > 0) {
+        return filterUnionByLiterals(base, filterValues, typeName);
       }
       return base ?? {};
     }

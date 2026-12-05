@@ -156,12 +156,12 @@ describe.sequential("README-backed generator samples", { timeout: 15_000 }, () =
         content: {
           "application/json": {
             schema: {
-              $ref: "#/components/schemas/MyApiSuccessResponseBody<LLMSResponse>",
+              $ref: "#/components/schemas/MyApiSuccessResponseBody_LLMSResponse_",
             },
           },
         },
       });
-      expect(spec.components?.schemas?.["MyApiSuccessResponseBody<LLMSResponse>"]).toBeDefined();
+      expect(spec.components?.schemas?.["MyApiSuccessResponseBody_LLMSResponse_"]).toBeDefined();
       expect(spec.paths?.["/products/{id}"]?.get?.responses?.["200"]).toMatchObject({
         content: {
           "application/json": {

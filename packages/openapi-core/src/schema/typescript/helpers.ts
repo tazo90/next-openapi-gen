@@ -1,7 +1,6 @@
 import * as t from "@babel/types";
 
 import type {
-  ContentType,
   OpenAPIDefinition,
   OpenApiMediaTypeDefinition,
   OpenApiSchemaLike,
@@ -191,8 +190,7 @@ export function mergePropertyOptions<T extends { type?: unknown }>(
   return merged;
 }
 
-export function getPropertyOptions(node: any, contentType: ContentType): PropertyOptions {
-  const isOptional = !!node.optional;
+export function getPropertyOptions(node: any): PropertyOptions {
   const options: PropertyOptions = {};
 
   // Comment attachment in Babel's AST is asymmetric for the three styles:
@@ -224,10 +222,6 @@ export function getPropertyOptions(node: any, contentType: ContentType): Propert
   const sourceComment = leadingComment ?? trailingComment;
   if (sourceComment) {
     Object.assign(options, parsePropertyComment(sourceComment.value));
-  }
-
-  if (contentType === "body") {
-    options.nullable = isOptional;
   }
 
   return options;
@@ -411,4 +405,29 @@ export function isDateObject(node: any): boolean {
 
 export function isDateNode(node: any): boolean {
   return isDateString(node) || isDateObject(node);
+}
+
+/**
+ * The name of an interface / type literal member key: `id`, `"x-api-key"` or `1`.
+ * Computed keys (`[key]`) have no static name.
+ */
+export function getPropertyKeyName(member: { key?: unknown; computed?: boolean }): string | null {
+  const key = member.key as t.Node | undefined;
+  if (!key || member.computed) return null;
+  if (t.isIdentifier(key)) return key.name;
+  if (t.isStringLiteral(key)) return key.value;
+  if (t.isNumericLiteral(key)) return String(key.value);
+  return null;
+}
+
+/**
+ * A component key for a type expression. Keys must match `^[a-zA-Z0-9.\-_]+$`, so an
+ * instantiated generic such as `Page<TUser>` becomes `Page_TUser_` and `Page<User[]>`
+ * becomes `Page_UserArray_`. Plain names are returned unchanged.
+ */
+export function toSchemaComponentName(typeExpression: string): string {
+  return typeExpression
+    .replace(/\s+/g, "")
+    .replace(/\[\]/g, "Array")
+    .replace(/[^a-zA-Z0-9.\-_]/g, "_");
 }
