@@ -1,0 +1,245 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "App Router Schema Keywords",
+    "version": "1.0.0",
+    "description": "Fixture that exercises every JSON Schema keyword the version processor converts"
+  },
+  "components": {
+    "schemas": {
+      "PricingRule": {
+        "type": "object",
+        "description": "Hand-written JSON Schema 2020-12 keywords that every subschema walk must reach.",
+        "required": [
+          "id",
+          "mode"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "const": "rule"
+          },
+          "mode": {
+            "enum": [
+              "fixed",
+              "percent"
+            ]
+          },
+          "threshold": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "exclusiveMaximum": 100,
+            "examples": [
+              10,
+              20
+            ]
+          },
+          "ceiling": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMaximum": 1000
+          },
+          "code": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ]
+          },
+          "scope": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nothing": {
+            "type": "null"
+          },
+          "strict": {
+            "type": "boolean",
+            "nullable": false
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency",
+            "description": "Rule currency"
+          },
+          "notCode": {
+            "not": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 0
+            }
+          },
+          "window": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            ],
+            "items": false
+          },
+          "limits": {
+            "type": "object",
+            "patternProperties": {
+              "^x-": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "exclusiveMinimum": 0
+              }
+            },
+            "propertyNames": {
+              "type": "string",
+              "const": "max"
+            },
+            "additionalProperties": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "conditional": {
+            "type": "object",
+            "if": {
+              "properties": {
+                "mode": {
+                  "const": "percent"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "exclusiveMaximum": 100
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "value": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "examples": [
+                    1
+                  ]
+                }
+              }
+            }
+          },
+          "dependent": {
+            "type": "object",
+            "dependentSchemas": {
+              "card": {
+                "properties": {
+                  "billing": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "unevaluatedProperties": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "contains": {
+            "type": "array",
+            "contains": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "const": "x"
+            }
+          },
+          "defs": {
+            "$defs": {
+              "Nested": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "examples": [
+                  "a",
+                  null
+                ]
+              }
+            },
+            "type": "object",
+            "properties": {
+              "nested": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "examples": [
+                  "b"
+                ]
+              }
+            }
+          },
+          "allOfNullable": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              }
+            ],
+            "examples": [
+              "EUR"
+            ]
+          }
+        }
+      },
+      "Currency": {
+        "type": "string",
+        "enum": [
+          "EUR",
+          "USD"
+        ]
+      }
+    }
+  },
+  "apiDir": "./src/app/api",
+  "schemaDir": "./src/schemas",
+  "schemaType": "zod",
+  "docsUrl": "api-docs",
+  "ui": "scalar",
+  "outputDir": "./public",
+  "outputFile": "openapi.json",
+  "includeOpenApiRoutes": false,
+  "debug": false
+}

@@ -869,6 +869,212 @@ describe("OpenAPI version processor", () => {
       nullable: true,
     });
   });
+
+  describe("schema nullability for OpenAPI 3.0", () => {
+    const downgrade = (schemas: Record<string, unknown>) =>
+      getOpenApiVersionProcessor("3.0").finalize(
+        createDocumentFromTemplate({
+          openapi: "3.1.0",
+          info: { title: "Fixture", version: "1.0.0" },
+          paths: {},
+          components: { schemas: schemas as never },
+        }),
+      ).components?.schemas ?? {};
+
+    it("marks every remaining branch nullable for anyOf/oneOf unions of three or more", () => {
+      const schemas = downgrade({
+        AnyOf: { anyOf: [{ type: "string" }, { type: "number" }, { type: "null" }] },
+        OneOf: {
+          oneOf: [
+            { $ref: "#/components/schemas/Money" },
+            { type: "string", enum: ["free"] },
+            { type: "null" },
+          ],
+          description: "Price",
+        },
+        Money: { type: "number" },
+      });
+
+      expect(schemas.AnyOf).toEqual({
+        anyOf: [
+          { type: "string", nullable: true },
+          { type: "number", nullable: true },
+        ],
+      });
+      expect(schemas.OneOf).toEqual({
+        oneOf: [
+          { allOf: [{ $ref: "#/components/schemas/Money" }], nullable: true },
+          { type: "string", enum: ["free", null], nullable: true },
+        ],
+        description: "Price",
+      });
+    });
+
+    it("collapses a 2-branch oneOf with null like anyOf", () => {
+      const schemas = downgrade({
+        OneOf: { oneOf: [{ type: "integer" }, { type: "null" }], description: "Count" },
+      });
+
+      expect(schemas.OneOf).toEqual({ type: "integer", description: "Count", nullable: true });
+    });
+
+    it("turns a bare null schema into a null-only enum", () => {
+      const schemas = downgrade({
+        Null: { type: "null", description: "Always null" },
+        NullArray: { type: ["null"] },
+        ConstNull: { const: null },
+        OnlyNull: { anyOf: [{ type: "null" }] },
+      });
+
+      expect(schemas.Null).toEqual({ description: "Always null", nullable: true, enum: [null] });
+      expect(schemas.NullArray).toEqual({ nullable: true, enum: [null] });
+      expect(schemas.ConstNull).toEqual({ nullable: true, enum: [null] });
+      expect(schemas.OnlyNull).toEqual({ nullable: true, enum: [null] });
+    });
+
+    it("splits multi-type arrays into nullable anyOf branches", () => {
+      const schemas = downgrade({
+        Multi: { type: ["string", "integer", "null"], description: "Code" },
+        MultiNonNull: { type: ["string", "boolean"] },
+      });
+
+      expect(schemas.Multi).toEqual({
+        anyOf: [
+          { type: "string", nullable: true },
+          { type: "integer", nullable: true },
+        ],
+        description: "Code",
+      });
+      expect(schemas.MultiNonNull).toEqual({
+        anyOf: [{ type: "string" }, { type: "boolean" }],
+      });
+    });
+
+    it("wraps a $ref with siblings in allOf, since OpenAPI 3.0 ignores them", () => {
+      const schemas = downgrade({
+        Money: { type: "number" },
+        Price: { $ref: "#/components/schemas/Money", description: "Unit price" },
+        Plain: { $ref: "#/components/schemas/Money" },
+      });
+
+      expect(schemas.Price).toEqual({
+        allOf: [{ $ref: "#/components/schemas/Money" }],
+        description: "Unit price",
+      });
+      expect(schemas.Plain).toEqual({ $ref: "#/components/schemas/Money" });
+    });
+  });
+
+  it("drops nullable: false from OpenAPI 3.1 output", () => {
+    const finalized = getOpenApiVersionProcessor("3.1").finalize(
+      createDocumentFromTemplate({
+        openapi: "3.0.0",
+        info: { title: "Fixture", version: "1.0.0" },
+        paths: {},
+        components: {
+          schemas: {
+            Flag: {
+              type: "object",
+              properties: { enabled: { type: "boolean", nullable: false } },
+            },
+          },
+        },
+      }),
+    );
+
+    expect(finalized.components?.schemas?.Flag?.properties?.enabled).toEqual({ type: "boolean" });
+  });
+
+  it("walks every JSON Schema subschema keyword when upgrading to 3.1", () => {
+    const nullableString = { type: "string", nullable: true, example: "a" };
+    const expected = { type: ["string", "null"], examples: ["a"] };
+    const finalized = getOpenApiVersionProcessor("3.1").finalize(
+      createDocumentFromTemplate({
+        openapi: "3.0.0",
+        info: { title: "Fixture", version: "1.0.0" },
+        paths: {},
+        components: {
+          schemas: {
+            Everything: {
+              not: nullableString,
+              contains: nullableString,
+              propertyNames: nullableString,
+              unevaluatedItems: nullableString,
+              unevaluatedProperties: nullableString,
+              contentSchema: nullableString,
+              patternProperties: { "^x-": nullableString },
+              dependentSchemas: { card: nullableString },
+              $defs: { Nested: nullableString },
+              prefixItems: [nullableString],
+            },
+          },
+        },
+      }),
+    );
+
+    expect(finalized.components?.schemas?.Everything).toEqual({
+      not: expected,
+      contains: expected,
+      propertyNames: expected,
+      unevaluatedItems: expected,
+      unevaluatedProperties: expected,
+      contentSchema: expected,
+      patternProperties: { "^x-": expected },
+      dependentSchemas: { card: expected },
+      $defs: { Nested: expected },
+      prefixItems: [expected],
+    });
+  });
+
+  it("downgrades `not` subschemas and keeps moved JSON Schema keywords in JSON Schema form", () => {
+    const finalized = getOpenApiVersionProcessor("3.0").finalize(
+      createDocumentFromTemplate({
+        openapi: "3.1.0",
+        info: { title: "Fixture", version: "1.0.0" },
+        paths: {},
+        components: {
+          schemas: {
+            Everything: {
+              type: "array",
+              not: { type: ["string", "null"], maxLength: 0 },
+              contains: { type: ["string", "null"] },
+              minContains: 1,
+              $comment: "internal",
+              $id: "https://example.com/everything",
+              dependentRequired: { a: ["b"] },
+              $defs: { Nested: { type: "null" } },
+            },
+          },
+        },
+      }),
+    );
+
+    expect(finalized.components?.schemas?.Everything).toEqual({
+      type: "array",
+      not: { type: "string", nullable: true, maxLength: 0 },
+      "x-jsonschema-contains": { type: ["string", "null"] },
+      "x-jsonschema-minContains": 1,
+    });
+  });
+
+  it("drops empty schema examples arrays for OpenAPI 3.0", () => {
+    const finalized = getOpenApiVersionProcessor("3.0").finalize(
+      createDocumentFromTemplate({
+        openapi: "3.1.0",
+        info: { title: "Fixture", version: "1.0.0" },
+        paths: {},
+        components: {
+          schemas: {
+            Label: { type: "string", examples: [] },
+            Named: { type: "string", examples: ["Desk lamp", "Floor lamp"] },
+          },
+        },
+      }),
+    );
+
+    expect(finalized.components?.schemas?.Label).toEqual({ type: "string" });
+    expect(finalized.components?.schemas?.Named).toEqual({ type: "string", example: "Desk lamp" });
+  });
 });
 
 type OpenApiSchemaWithDiscriminator = {
