@@ -7,8 +7,8 @@ import { generateFixtureSpec, getProjectFixturePath } from "../../helpers/test-p
 const fixturePath = getProjectFixturePath("next", "app-router", "scoped-type-names");
 
 function responseSchema(spec: OpenApiDocument, routePath: string): OpenApiSchema {
-  const schema = spec.paths?.[routePath]?.get?.responses?.["200"]?.content?.["application/json"]
-    ?.schema as OpenApiSchema | undefined;
+  const schema =
+    spec.paths?.[routePath]?.get?.responses?.["200"]?.content?.["application/json"]?.schema;
   const ref = schema?.$ref;
   expect(ref).toMatch(/^#\/components\/schemas\//);
   return spec.components?.schemas?.[ref!.slice("#/components/schemas/".length)] as OpenApiSchema;
