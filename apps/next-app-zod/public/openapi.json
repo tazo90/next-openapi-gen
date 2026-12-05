@@ -11913,24 +11913,11 @@
               "description": "Client-supplied request id for tracing"
             },
             "description": "Client-supplied request id for tracing",
-            "example": "123e4567-e89b-12d3-a456-426614174000",
             "examples": {
               "example": {
                 "value": "req_123"
               }
             }
-          },
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
-              "description": "Bearer JWT granting access to the session"
-            },
-            "description": "Bearer JWT granting access to the session",
-            "example": "example"
           },
           {
             "in": "cookie",
@@ -11942,7 +11929,6 @@
               "description": "Opaque server-side session identifier"
             },
             "description": "Opaque server-side session identifier",
-            "example": "example",
             "examples": {
               "session": {
                 "value": "sess_abc"

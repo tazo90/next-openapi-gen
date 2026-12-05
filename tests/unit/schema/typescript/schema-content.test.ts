@@ -473,4 +473,107 @@ describe("TypeScript schema content helpers", () => {
 
     expect(result.params.properties).toBeUndefined();
   });
+
+  it("follows pathParams and querystring $ref aliases", () => {
+    const openapiDefinitions: Record<string, any> = {
+      AliasParams: { $ref: "#/components/schemas/BaseParams" },
+      AliasQuery: { $ref: "#/components/schemas/BaseQuery" },
+      BaseParams: {
+        type: "object",
+        properties: { id: { type: "string", format: "uuid" } },
+        required: ["id"],
+      },
+    };
+    const findSchemaDefinition = vi.fn<(name: string, kind: string) => unknown>((name) => {
+      if (name === "BaseQuery") {
+        openapiDefinitions.BaseQuery = {
+          type: "object",
+          properties: { from: { type: "string" } },
+          required: ["from"],
+        };
+      }
+      return openapiDefinitions[name];
+    });
+
+    const result = getSchemaContent(
+      {
+        tag: { type: "string" },
+        paramsType: "",
+        querystringType: "AliasQuery",
+        pathParamsType: "AliasParams",
+        bodyType: "",
+        responseType: "",
+      },
+      { openapiDefinitions, schemaTypes: ["zod"], findSchemaDefinition },
+    );
+
+    expect(result.pathParams.properties).toEqual({ id: { type: "string", format: "uuid" } });
+    expect(result.querystring.required).toEqual(["from"]);
+    expect(findSchemaDefinition).toHaveBeenCalledWith("BaseQuery", "params");
+  });
+
+  it("merges the object members of an allOf into one parameter object", () => {
+    const openapiDefinitions: Record<string, any> = {
+      Query: {
+        allOf: [
+          { type: "object", properties: { page: { type: "number" } } },
+          { $ref: "#/components/schemas/Text" },
+          { allOf: [{ $ref: "#/components/schemas/Sort" }, { type: "string" }] },
+        ],
+      },
+      Text: { type: "object", properties: { q: { type: "string" } }, required: ["q"] },
+      Sort: { type: "object", properties: { sort: { type: "string" } }, required: ["sort"] },
+      Empty: { allOf: [{ type: "string" }] },
+    };
+    const context = {
+      openapiDefinitions,
+      schemaTypes: ["zod" as const],
+      findSchemaDefinition: () => undefined,
+    };
+    const options = {
+      tag: { type: "string" },
+      querystringType: "",
+      pathParamsType: "",
+      bodyType: "",
+      responseType: "",
+    };
+
+    const { params } = getSchemaContent({ ...options, paramsType: "Query" }, context);
+
+    expect(params).toEqual({
+      type: "object",
+      properties: {
+        page: { type: "number" },
+        q: { type: "string" },
+        sort: { type: "string" },
+      },
+      required: ["q", "sort"],
+    });
+    expect(createRequestParamsSchema(params).map(({ name, required }) => [name, required])).toEqual(
+      [
+        ["page", false],
+        ["q", true],
+        ["sort", true],
+      ],
+    );
+    expect(getSchemaContent({ ...options, paramsType: "Empty" }, context).params).toEqual({
+      type: "object",
+      properties: {},
+    });
+  });
+
+  it("keeps authored examples instead of adding a synthesized example", () => {
+    const [param] = createRequestParamsSchema(
+      {
+        properties: {
+          token: { type: "string", example: "one", examples: { sample: { value: "two" } } },
+        },
+      },
+      false,
+      "header",
+    );
+
+    expect(param).not.toHaveProperty("example");
+    expect(param?.examples).toEqual({ sample: { value: "two" } });
+  });
 });

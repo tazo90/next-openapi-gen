@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  applyParameterExamples,
   cleanSpec,
   deepMerge,
   performAuthPresetReplacements,
@@ -64,6 +65,33 @@ describe("spec", () => {
 
     expect(spec.paths["/users/{id}"].get).toBeUndefined();
     expect(spec.paths["/projects/{slug}"]).toBeUndefined();
+  });
+});
+
+describe("applyParameterExamples", () => {
+  it("replaces a parameter's single example with the named examples", () => {
+    const parameters = [
+      { in: "header", name: "x-request-id", schema: { type: "string" }, example: "example" },
+      { in: "query", name: "filter", schema: { type: "object" }, example: { a: 1 } },
+    ];
+
+    applyParameterExamples(parameters, { "x-request-id": "req-1" }, "header");
+    applyParameterExamples(parameters, { sample: { value: { filter: { a: 2 } } } }, "query");
+
+    expect(parameters).toEqual([
+      {
+        in: "header",
+        name: "x-request-id",
+        schema: { type: "string" },
+        examples: { "x-request-id": "req-1" },
+      },
+      {
+        in: "query",
+        name: "filter",
+        schema: { type: "object" },
+        examples: { sample: { value: { a: 2 } } },
+      },
+    ]);
   });
 });
 
