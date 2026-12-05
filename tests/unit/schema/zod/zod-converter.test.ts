@@ -788,6 +788,59 @@ export const EnvelopeSchema = createEnvelope({
     });
   });
 
+  describe("schemas declared with the same name in different files", () => {
+    function convertFiles(files: Record<string, string>) {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "nxog-zod-duplicate-name-"));
+      roots.push(root);
+      for (const [relativePath, source] of Object.entries(files)) {
+        fs.mkdirSync(path.dirname(path.join(root, relativePath)), { recursive: true });
+        fs.writeFileSync(
+          path.join(root, relativePath),
+          ['import { z } from "zod";', source].join("\n"),
+        );
+      }
+      const diagnostics = new DiagnosticsCollector();
+      const converter = new ZodSchemaConverter(root, undefined, undefined, diagnostics);
+      converter.preprocessSchemaDirectories();
+      return { root, diagnostics };
+    }
+
+    it("warns, naming both declarations, when the shapes differ", () => {
+      const { root, diagnostics } = convertFiles({
+        "invoices/schemas.ts": [
+          'export const statusSchema = z.enum(["draft", "sent"]);',
+          "export const invoiceSchema = z.object({ status: statusSchema });",
+        ].join("\n"),
+        "tasks/schemas.ts": [
+          'export const statusSchema = z.enum(["open", "done"]);',
+          "export const taskSchema = z.object({ status: statusSchema });",
+        ].join("\n"),
+      });
+
+      const invoices = `${path.join(root, "invoices", "schemas.ts")}:2`;
+      const tasks = `${path.join(root, "tasks", "schemas.ts")}:2`;
+      expect(diagnostics.getAll()).toEqual([
+        expect.objectContaining({
+          code: "duplicate-schema-name",
+          severity: "warning",
+          message: expect.stringContaining(
+            `Zod schema "statusSchema" is declared with different shapes in ${invoices} and ${tasks}.`,
+          ),
+          metadata: { name: "statusSchema", declarations: [invoices, tasks] },
+        }),
+      ]);
+    });
+
+    it("does not warn when the declarations have the same shape", () => {
+      const { diagnostics } = convertFiles({
+        "invoices/route.ts": "const paramsSchema = z.object({ id: z.uuid() });",
+        "tasks/route.ts": "const paramsSchema = z.object({ id: z.uuid() });",
+      });
+
+      expect(diagnostics.getAll()).toEqual([]);
+    });
+  });
+
   describe("schemas composed from named schemas", () => {
     it("merges the properties of a named schema passed to .merge()", () => {
       const root = fs.mkdtempSync(path.join(os.tmpdir(), "nxog-zod-merge-named-"));
