@@ -296,11 +296,9 @@ describe("OperationProcessor", () => {
         responses: {},
       })),
       createRequestParamsSchema: vi.fn<MockFn>((params, isPathParam) =>
-        createRequestParamsSchema(params as never, isPathParam as boolean),
+        createRequestParamsSchema(params, isPathParam),
       ),
-      createDefaultPathParamsSchema: vi.fn<MockFn>((names) =>
-        createDefaultPathParamsSchema(names as string[]),
-      ),
+      createDefaultPathParamsSchema: vi.fn<MockFn>((names) => createDefaultPathParamsSchema(names)),
       ensureSchemaResolved: vi.fn<MockFn>(),
     };
     const responseProcessor = {
@@ -364,7 +362,7 @@ describe("OperationProcessor", () => {
         responses: {},
       })),
       createRequestParamsSchema: vi.fn<MockFn>((params, isPathParam) =>
-        createRequestParamsSchema(params as never, isPathParam as boolean),
+        createRequestParamsSchema(params, isPathParam),
       ),
       createDefaultPathParamsSchema: vi.fn<MockFn>(),
       ensureSchemaResolved: vi.fn<MockFn>(),
