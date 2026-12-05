@@ -14,7 +14,7 @@ function host(overrides: Partial<ZodNodeHost> = {}): ZodNodeHost {
     drizzleZodImports: new Set(),
     expandFactoryCall: () => null,
     findFactoryFunction: () => null,
-    getCurrentZodLocalName: () => "z",
+    getCurrentZodLocalNames: () => ["z"],
     getSchemaReferenceName: (name) => name,
     getStoredSchema: () => undefined,
     isZodLocalName: (name) => name === "z",
@@ -34,6 +34,7 @@ function host(overrides: Partial<ZodNodeHost> = {}): ZodNodeHost {
     runtimeExporter: { exportSchema: () => null },
     shouldUseRuntimeExport: () => false,
     warnIfUnknownZodHelper: () => undefined,
+    reportUnsupportedZodExpression: () => undefined,
     ...overrides,
   };
 }
@@ -55,7 +56,7 @@ describe("convertZodNode leftover branches", () => {
       t.memberExpression(t.identifier("UserSchema"), t.identifier("optional")),
       [],
     );
-    expect(convertZodNode(host(), optionalUser)).toMatchObject({ type: "object" });
+    expect(convertZodNode(host(), optionalUser)).toEqual({});
     expect(
       convertZodNode(
         host({
@@ -70,7 +71,7 @@ describe("convertZodNode leftover branches", () => {
 
   it("skips factory expansion when the factory cannot be found or expanded", () => {
     const factoryCall = t.callExpression(t.identifier("makeUser"), []);
-    expect(convertZodNode(host(), factoryCall)).toMatchObject({ type: "object" });
+    expect(convertZodNode(host(), factoryCall)).toEqual({});
     expect(
       convertZodNode(
         host({
@@ -80,6 +81,22 @@ describe("convertZodNode leftover branches", () => {
         }),
         factoryCall,
       ),
-    ).toMatchObject({ type: "object" });
+    ).toEqual({});
+  });
+
+  it("reports expressions it cannot convert and unwraps type-only wrappers", () => {
+    const reported: t.Node[] = [];
+    const reporting = host({ reportUnsupportedZodExpression: (node) => reported.push(node) });
+    const unknown = t.callExpression(
+      t.memberExpression(t.identifier("v"), t.identifier("object")),
+      [],
+    );
+    expect(convertZodNode(reporting, t.tsNonNullExpression(unknown))).toEqual({});
+    expect(reported).toEqual([unknown]);
+
+    const cast = t.tsAsExpression(zCall("string"), t.tsUnknownKeyword());
+    expect(convertZodNode(host(), t.tsSatisfiesExpression(cast, t.tsAnyKeyword()))).toEqual({
+      type: "string",
+    });
   });
 });

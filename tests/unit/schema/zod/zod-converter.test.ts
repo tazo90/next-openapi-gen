@@ -125,9 +125,7 @@ describe("ZodSchemaConverter", () => {
     expect(converter.processZodNode(parseInitializer("z.lazy(() => UserSchema)"))).toEqual({
       $ref: "#/components/schemas/UserSchema",
     });
-    expect(converter.processZodNode(parseInitializer("UnknownFactory(UserSchema)"))).toEqual({
-      type: "object",
-    });
+    expect(converter.processZodNode(parseInitializer("UnknownFactory(UserSchema)"))).toEqual({});
     expect(converter.processZodNode(parseInitializer("UserSchema"))).toEqual({
       $ref: "#/components/schemas/UserSchema",
     });
@@ -180,10 +178,7 @@ describe("ZodSchemaConverter", () => {
       type: "string",
       contentMediaType: "application/octet-stream",
     });
-    expect(converter.processZodNode(parseInitializer("z.custom(() => true)"))).toEqual({
-      type: "object",
-      additionalProperties: true,
-    });
+    expect(converter.processZodNode(parseInitializer("z.custom(() => true)"))).toEqual({});
     expect(
       converter.processZodNode(
         parseInitializer('z.string().meta({ example: "demo", deprecated: true })'),
