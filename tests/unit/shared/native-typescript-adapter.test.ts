@@ -2032,8 +2032,17 @@ describe("NativeTypeScriptAdapter", () => {
         }),
       );
       const unresolved = exportConst("PATCH", callExpr(id("withAuth"), [id("handler")]));
+      const unauthorized = exportConst(
+        "GET",
+        node("ArrowFunction", {
+          body: newExpr(id("NextResponse"), [
+            keyword("NullKeyword"),
+            objLit([propAssign(id("status"), numLit("401"))]),
+          ]),
+        }),
+      );
       const sourceFile = node("SourceFile");
-      sourceFile.statements = [wrapped, satisfied, unresolved];
+      sourceFile.statements = [wrapped, satisfied, unresolved, unauthorized];
       sourceFile.getSourceFile = () => ({ fileName: temp.routeFile });
       temp.fake.setSourceFile(temp.routeFile, sourceFile);
       temp.fake.setChecker({
@@ -2047,7 +2056,12 @@ describe("NativeTypeScriptAdapter", () => {
         runtime: temp.fake.runtime,
         version: "7.0.1-rc",
       });
-      const inferred = adapter.inferResponsesForExports(temp.routeFile, ["POST", "PUT", "PATCH"]);
+      const inferred = adapter.inferResponsesForExports(temp.routeFile, [
+        "POST",
+        "PUT",
+        "PATCH",
+        "GET",
+      ]);
 
       expect(inferred.get("POST")?.responses).toEqual([
         expect.objectContaining({ statusCode: "204" }),
@@ -2056,6 +2070,9 @@ describe("NativeTypeScriptAdapter", () => {
         expect.objectContaining({ statusCode: "204" }),
       ]);
       expect(inferred.get("PATCH")?.responses).toEqual([]);
+      expect(inferred.get("GET")?.responses).toEqual([
+        expect.objectContaining({ statusCode: "401" }),
+      ]);
     });
 
     it("falls back when compiler flag tables and alias helpers are sparse", () => {

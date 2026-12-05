@@ -72,6 +72,7 @@ export class AppRouterStrategy implements RouterStrategy {
       dataTypes: DataTypes;
       inferredQueryParamNames: string[];
       inferredResponseType: string;
+      inferredResponses: DataTypes["inferredResponses"];
     }> = [];
 
     measurePerformance(this.performanceProfile, "analyzeRouteFilesMs", () => {
@@ -97,6 +98,7 @@ export class AppRouterStrategy implements RouterStrategy {
                   dataTypes: handlerResult.dataTypes,
                   inferredQueryParamNames: handlerResult.inferredQueryParamNames,
                   inferredResponseType: handlerResult.inferredResponseType,
+                  inferredResponses: handlerResult.inferredResponses,
                 });
               }
             }
@@ -122,6 +124,7 @@ export class AppRouterStrategy implements RouterStrategy {
                       dataTypes: handlerResult.dataTypes,
                       inferredQueryParamNames: handlerResult.inferredQueryParamNames,
                       inferredResponseType: handlerResult.inferredResponseType,
+                      inferredResponses: handlerResult.inferredResponses,
                     });
                   }
                 }
@@ -151,7 +154,14 @@ export class AppRouterStrategy implements RouterStrategy {
     );
 
     checkerCandidates.forEach(
-      ({ exportName, method, dataTypes, inferredQueryParamNames, inferredResponseType }) => {
+      ({
+        exportName,
+        method,
+        dataTypes,
+        inferredQueryParamNames,
+        inferredResponseType,
+        inferredResponses,
+      }) => {
         const checkerResponses = checkerResponsesByExport.get(exportName) ?? {
           responses: [],
           diagnostics: [],
@@ -170,6 +180,7 @@ export class AppRouterStrategy implements RouterStrategy {
         if (!inferredResponseType) {
           addRoute(method, filePath, {
             ...dataTypes,
+            ...(inferredResponses?.length ? { inferredResponses } : {}),
             ...(inferredQueryParamNames.length > 0 ? { inferredQueryParamNames } : {}),
             diagnostics: [...(dataTypes.diagnostics || []), ...checkerResponses.diagnostics],
           });

@@ -192,6 +192,19 @@ export class ResponseProcessor {
     }
   }
 
+  private getInferredResponseDescription(statusCode: string, dataTypes: DataTypes): string {
+    const numericStatus = Number(statusCode);
+    if (numericStatus >= 400) {
+      return this.getDefaultErrorDescription(statusCode);
+    }
+    if (this.isRedirectStatus(statusCode)) {
+      return "Redirect response";
+    }
+    return (
+      dataTypes.responseDescription || (statusCode === "204" ? "No Content" : "Successful response")
+    );
+  }
+
   private getDefaultErrorDescription(code: string): string {
     return DEFAULT_ERROR_DESCRIPTIONS[code] || `HTTP ${code}`;
   }
@@ -204,9 +217,7 @@ export class ResponseProcessor {
     const statusCode =
       response.statusCode || dataTypes.successCode || this.getDefaultSuccessCode(method);
     const description =
-      response.description ||
-      dataTypes.responseDescription ||
-      (statusCode === "204" ? "No Content" : "Successful response");
+      response.description || this.getInferredResponseDescription(statusCode, dataTypes);
 
     if (
       statusCode === "204" ||

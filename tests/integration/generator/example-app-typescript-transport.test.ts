@@ -61,7 +61,7 @@ describe("next-app-typescript transport and session generation", { timeout: 15_0
         description: "Demonstrates redirect-style transport routes from typed route modules.",
         responses: {
           307: {
-            description: "Successful response",
+            description: "Redirect response",
           },
           400: { $ref: "#/components/responses/400" },
           500: { $ref: "#/components/responses/500" },
