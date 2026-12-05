@@ -8,7 +8,10 @@ import { measurePerformance, type GenerationPerformanceProfile } from "../../cor
 import type { SharedZodGenerationRuntime } from "../../core/runtime.js";
 import type { DiagnosticsCollector } from "../../diagnostics/collector.js";
 import { traverse } from "../../shared/babel-traverse.js";
-import { extractInternalFlagFromComments } from "../../shared/jsdoc.js";
+import {
+  extractDescriptionFromComments,
+  extractInternalFlagFromComments,
+} from "../../shared/jsdoc.js";
 import { logger } from "../../shared/logger.js";
 import { parseTypeScriptFile } from "../../shared/parse-typescript.js";
 import { type ResolvedLiteral, SymbolResolver } from "../../shared/symbol-resolver.js";
@@ -290,6 +293,8 @@ export class ZodSchemaConverter {
   private readonly runtimeExporter = new ZodRuntimeExporter();
   private readonly diagnostics: DiagnosticsCollector | undefined;
   private readonly emittedUnknownDiagnostics = new Set<string>();
+  private readonly declarationDescriptions = new WeakMap<t.Node, string>();
+  private readonly indexedDescriptionASTs = new WeakSet<t.File>();
   private readonly performanceProfile: GenerationPerformanceProfile | undefined;
   private readonly runtimeState: SharedZodGenerationRuntime | undefined;
   private hasPreScanned = false;
@@ -938,7 +943,38 @@ export class ZodSchemaConverter {
    * Process a Zod node and convert it to OpenAPI schema
    */
   processZodNode(node: t.Node): OpenApiSchema {
-    return convertZodNode(this as never, node);
+    const schema = convertZodNode(this as never, node);
+    const description = this.getDeclarationDescription(node);
+    return description ? withJSDocDescription(schema, description, node) : schema;
+  }
+
+  /**
+   * The JSDoc description of the top-level `const` whose initializer is `node`, if any.
+   * Declarations of the current file are indexed once per AST.
+   */
+  private getDeclarationDescription(node: t.Node): string | undefined {
+    const ast = this.currentAST;
+    if (ast && !this.indexedDescriptionASTs.has(ast)) {
+      this.indexedDescriptionASTs.add(ast);
+      for (const statement of ast.program.body) {
+        const declaration = t.isExportNamedDeclaration(statement)
+          ? statement.declaration
+          : statement;
+        if (!t.isVariableDeclaration(declaration)) continue;
+        for (const declarator of declaration.declarations) {
+          if (!declarator.init) continue;
+          const description = extractDescriptionFromComments([
+            ...(statement.leadingComments ?? []),
+            ...(statement === declaration ? [] : (declaration.leadingComments ?? [])),
+            ...(declarator.leadingComments ?? []),
+          ]);
+          if (description) {
+            this.declarationDescriptions.set(declarator.init, description);
+          }
+        }
+      }
+    }
+    return this.declarationDescriptions.get(node);
   }
 
   private warnIfUnknownZodHelper(helperName: string): void {
@@ -1135,6 +1171,8 @@ export class ZodSchemaConverter {
 
     const properties: Record<string, OpenApiSchema> = {};
     const required: string[] = [];
+    const propertyDescriptions = new Map<string, string>();
+    const propertyValues = new Map<string, t.Node>();
 
     // Inline spread members (`{ ...BaseShape, id: z.string() }`).
     const inlinedProperties: t.ObjectExpression["properties"] = [];
@@ -1182,6 +1220,12 @@ export class ZodSchemaConverter {
 
         if (!propName) {
           return;
+        }
+
+        const propertyDescription = extractDescriptionFromComments(prop.leadingComments);
+        if (propertyDescription) {
+          propertyDescriptions.set(propName, propertyDescription);
+          propertyValues.set(propName, prop.value);
         }
 
         if (
@@ -1292,6 +1336,17 @@ export class ZodSchemaConverter {
         }
       }
     });
+
+    for (const [propName, description] of propertyDescriptions) {
+      const propertySchema = properties[propName];
+      if (propertySchema) {
+        properties[propName] = withJSDocDescription(
+          propertySchema,
+          description,
+          propertyValues.get(propName),
+        );
+      }
+    }
 
     const schema = {
       type: "object",
@@ -2352,6 +2407,72 @@ export class ZodSchemaConverter {
   substituteParameters(node: t.Node, paramMap: Map<string, t.Node>, _filePath: string): t.Node {
     return substituteParameters(node, paramMap);
   }
+}
+
+const DESCRIPTION_TRANSPARENT_WRAPPERS = new Set([
+  "optional",
+  "exactOptional",
+  "nullable",
+  "nullish",
+  "readonly",
+]);
+
+/** Whether a `.meta()` / `z.meta()` argument sets `description`. */
+function isDescriptionMeta(argument: t.Node | undefined): boolean {
+  return (
+    t.isObjectExpression(argument) &&
+    argument.properties.some(
+      (property) =>
+        t.isObjectProperty(property) &&
+        ((t.isIdentifier(property.key) && property.key.name === "description") ||
+          (t.isStringLiteral(property.key) && property.key.value === "description")),
+    )
+  );
+}
+
+/**
+ * Whether the expression itself sets a description: `.describe()`, `.meta({ description })`,
+ * or Zod Mini's `.check(z.describe(...))` / `.check(z.meta({ description }))`, looking through
+ * `z.optional(...)`-style wrappers. A description inherited from a referenced schema does not count.
+ */
+function hasExplicitDescription(node: t.Node | undefined): boolean {
+  let current = node;
+  while (t.isCallExpression(current) && t.isMemberExpression(current.callee)) {
+    const method = t.isIdentifier(current.callee.property) ? current.callee.property.name : "";
+    const firstArgument = current.arguments[0];
+    if (method === "describe") return true;
+    if (method === "meta" && isDescriptionMeta(firstArgument)) return true;
+    if (
+      method === "check" &&
+      current.arguments.some((argument) => hasExplicitDescription(argument))
+    ) {
+      return true;
+    }
+    if (t.isIdentifier(current.callee.object)) {
+      return DESCRIPTION_TRANSPARENT_WRAPPERS.has(method) && hasExplicitDescription(firstArgument);
+    }
+    current = current.callee.object;
+  }
+  return false;
+}
+
+/**
+ * Apply a JSDoc description unless the expression sets one with `.describe()` / `.meta()`.
+ * It replaces a description inherited from a referenced schema. A bare `$ref` is wrapped in
+ * `allOf` because OpenAPI 3.0 ignores `$ref` siblings.
+ */
+function withJSDocDescription(
+  schema: OpenApiSchema,
+  description: string,
+  node: t.Node | undefined,
+): OpenApiSchema {
+  if (schema.description !== undefined && hasExplicitDescription(node)) {
+    return schema;
+  }
+  if (schema.$ref && Object.keys(schema).length === 1) {
+    return { allOf: [{ $ref: schema.$ref }], description };
+  }
+  return { ...schema, description };
 }
 
 function areSchemasEquivalent(left: OpenApiSchema, right: OpenApiSchema): boolean {

@@ -643,14 +643,21 @@
         "type": "object",
         "properties": {
           "traceId": {
-            "$ref": "#/components/schemas/TraceId"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TraceId"
+              }
+            ],
+            "description": "Branded trace id, must match nanoid format"
           },
           "amount": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "description": "Preprocessed amount: accepts string or number, normalizes to number"
           },
           "email": {
-            "type": "string"
+            "type": "string",
+            "description": "Pipe: trims, then validates as email"
           }
         },
         "required": [
@@ -666,14 +673,17 @@
             "default": 10,
             "type": "integer",
             "minimum": 0,
-            "maximum": 1000
+            "maximum": 1000,
+            "description": "Coerced number from the query string"
           },
           "active": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Coerced boolean from \"true\"/\"false\""
           },
           "since": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Coerced ISO date"
           }
         },
         "required": [
@@ -3545,7 +3555,8 @@
       },
       "TraceId": {
         "type": "string",
-        "pattern": "^[A-Za-z0-9_-]{21}$"
+        "pattern": "^[A-Za-z0-9_-]{21}$",
+        "description": "Branded identifier — exercises `z.brand`."
       },
       "UpdateApiKeyInput": {
         "type": "object",
@@ -6378,8 +6389,10 @@
               "default": 10,
               "type": "integer",
               "minimum": 0,
-              "maximum": 1000
+              "maximum": 1000,
+              "description": "Coerced number from the query string"
             },
+            "description": "Coerced number from the query string",
             "example": 1
           },
           {
@@ -6387,8 +6400,10 @@
             "name": "active",
             "required": false,
             "schema": {
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Coerced boolean from \"true\"/\"false\""
             },
+            "description": "Coerced boolean from \"true\"/\"false\"",
             "example": true
           },
           {
@@ -6397,8 +6412,10 @@
             "required": false,
             "schema": {
               "type": "string",
-              "format": "date-time"
+              "format": "date-time",
+              "description": "Coerced ISO date"
             },
+            "description": "Coerced ISO date",
             "example": "example"
           }
         ],

@@ -200,6 +200,17 @@ z.number()
 
 Both work inside `z.object({...})` properties, in drizzle-zod override callbacks, and at the top level of named schemas. See [docs/zod4-support-matrix.md](./docs/zod4-support-matrix.md) for the full supported metadata surface.
 
+A JSDoc comment (`/** ... */`) on a schema `const` or on an object property becomes its `description` when the schema sets none with `.describe()` or `.meta({ description })`. Text after the first `@tag` and `//` line comments are ignored:
+
+```ts
+/** A customer of the shop. */
+export const CustomerSchema = z.object({
+  /** Stable identifier. */
+  id: z.uuid(),
+});
+// → { type: "object", description: "A customer of the shop.", properties: { id: { ..., description: "Stable identifier." } } }
+```
+
 ### Decouple component names from source identifiers
 
 Use `.meta({ id })` for Zod schemas or `/** @id */` for TypeScript types to set the OpenAPI component name independently of the export name — useful when enforcing PascalCase naming or migrating from another generator without renaming existing exports:
