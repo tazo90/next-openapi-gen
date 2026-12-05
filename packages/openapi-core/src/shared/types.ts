@@ -386,6 +386,8 @@ export type DataTypes = {
   headerExamples?: OpenApiExampleMap | undefined;
   cookieExamples?: OpenApiExampleMap | undefined;
   inferredPathParamsType?: string | undefined;
+  /** The handler types its route context (for example `RouteContext<"/api/x/[id]">`). */
+  hasTypedPathParams?: boolean | undefined;
   inferredQueryParamsType?: string | undefined;
   inferredBodyType?: string | undefined;
   inferredResponses?: InferredResponseDefinition[] | undefined;

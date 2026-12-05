@@ -1,0 +1,18 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Route Discovery Fixture",
+    "version": "1.0.0",
+    "description": "Next.js App Router export forms and folder conventions"
+  },
+  "apiDir": "./src/app/api",
+  "schemaDir": "./src/lib",
+  "schemaType": "typescript",
+  "docsUrl": "api-docs",
+  "ui": "scalar",
+  "outputDir": "./public",
+  "outputFile": "openapi.json",
+  "includeOpenApiRoutes": false,
+  "cache": false,
+  "debug": false
+}

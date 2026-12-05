@@ -13,6 +13,12 @@ import { extractPathParameters } from "../../shared/strings.js";
 import type { DataTypes, ResolvedOpenApiConfig } from "../../shared/types.js";
 import type { DiscoveredRoute, FrameworkSource } from "../types.js";
 import { applyHandlerInsightsToDataTypes } from "./handler-insights.js";
+import {
+  collectRouteExportBindings,
+  getUnresolvedRouteExportDiagnostic,
+  hasRouteExport,
+  type RouteExportBinding,
+} from "./route-exports.js";
 
 const GENERIC_HTTP_EXPORTS = ["GET", "POST", "PUT", "PATCH", "DELETE", "loader", "action"] as const;
 const FILENAME_HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as const;
@@ -108,10 +114,7 @@ export class GenericRouteSource implements FrameworkSource {
       return true;
     }
 
-    const exportNames = this.getHttpExports().join("|");
-    return new RegExp(
-      `export\\s+(?:async\\s+)?(?:function|const|let|var)\\s+(${exportNames})\\b`,
-    ).test(content);
+    return hasRouteExport(content, this.getHttpExports());
   }
 
   public processFile(
@@ -127,39 +130,15 @@ export class GenericRouteSource implements FrameworkSource {
     measurePerformance(this.performanceProfile, "analyzeRouteFilesMs", () => {
       traverse(ast, {
         ExportNamedDeclaration: (nodePath: NodePath<t.ExportNamedDeclaration>) => {
-          const declaration = nodePath.node.declaration;
-          if (!declaration) {
-            return;
-          }
-
-          if ("declarations" in declaration && Array.isArray(declaration.declarations)) {
-            for (const item of declaration.declarations) {
-              if (item.type !== "VariableDeclarator" || item.id.type !== "Identifier") {
-                continue;
-              }
-
-              this.pushExportRoutes(
-                routes,
-                filePath,
-                routePath,
-                item.id.name,
-                nodePath,
-                item,
-                hasPathParams,
-                ignoredExports,
-              );
-            }
-            return;
-          }
-
-          if ("id" in declaration && declaration.id && declaration.id.type === "Identifier") {
+          const bindings = collectRouteExportBindings(nodePath, filePath, (exportName) =>
+            this.getHttpExports().includes(exportName),
+          );
+          for (const binding of bindings) {
             this.pushExportRoutes(
               routes,
               filePath,
               routePath,
-              declaration.id.name,
-              nodePath,
-              declaration,
+              binding,
               hasPathParams,
               ignoredExports,
             );
@@ -197,12 +176,11 @@ export class GenericRouteSource implements FrameworkSource {
     routes: DiscoveredRoute[],
     filePath: string,
     routePath: string,
-    exportName: string,
-    nodePath: NodePath,
-    handlerNode: t.Node,
+    binding: RouteExportBinding,
     hasPathParams: boolean,
     ignoredExports: Set<string>,
   ): void {
+    const { exportName, handlerNode } = binding;
     if (ignoredExports.has(exportName)) {
       return;
     }
@@ -212,14 +190,19 @@ export class GenericRouteSource implements FrameworkSource {
       return;
     }
 
-    const dataTypes = applyHandlerInsightsToDataTypes(
-      extractJSDocComments(nodePath, filePath),
-      handlerNode,
-      { hasPathParams },
-    );
+    const unresolvedDiagnostic = getUnresolvedRouteExportDiagnostic(binding);
+    const bindingDataTypes = unresolvedDiagnostic
+      ? {
+          ...binding.dataTypes,
+          diagnostics: [...(binding.dataTypes.diagnostics ?? []), unresolvedDiagnostic],
+        }
+      : binding.dataTypes;
+    const dataTypes = handlerNode
+      ? applyHandlerInsightsToDataTypes(bindingDataTypes, handlerNode, { hasPathParams })
+      : bindingDataTypes;
     const jsdocMethod = normalizeHttpMethod(dataTypes.method);
     const methods =
-      exportName === "action" && this.options.expandActionMethods && !jsdocMethod
+      exportName === "action" && this.options.expandActionMethods && !jsdocMethod && handlerNode
         ? detectRequestMethods(handlerNode)
         : [];
 

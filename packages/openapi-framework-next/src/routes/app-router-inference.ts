@@ -27,6 +27,7 @@ export function analyzeHandler(dataTypes: DataTypes, handlerNode: t.Node): Analy
   } = handlerInsights;
   const inferredDataTypes: DataTypes = {
     ...dataTypes,
+    ...(hasTypedRouteContext(handlerNode) ? { hasTypedPathParams: true } : {}),
     ...(inferredBodyType && !dataTypes.bodyType ? { inferredBodyType } : {}),
     ...(inferredPathParamsType && !dataTypes.pathParamsType ? { inferredPathParamsType } : {}),
     ...(inferredQueryParamsType && !dataTypes.paramsType ? { inferredQueryParamsType } : {}),
@@ -69,6 +70,34 @@ export function analyzeHandler(dataTypes: DataTypes, handlerNode: t.Node): Analy
     inferredQueryParamNames,
     inferredResponseType,
   };
+}
+
+/**
+ * True when the handler's second parameter carries a type, e.g.
+ * `context: RouteContext<"/api/x/[id]">` or `{ params }: { params: Promise<{ id: string }> }`.
+ * Next.js types every dynamic segment as a string, which is what the generator emits.
+ */
+export function hasTypedRouteContext(handlerNode: t.Node): boolean {
+  const context = getFunctionLikeNode(handlerNode)?.params[1];
+  const annotation =
+    context && (t.isIdentifier(context) || t.isObjectPattern(context))
+      ? context.typeAnnotation
+      : undefined;
+  if (!annotation || !t.isTSTypeAnnotation(annotation)) {
+    return false;
+  }
+
+  const type = annotation.typeAnnotation;
+  if (t.isTSTypeReference(type)) {
+    return true;
+  }
+
+  return (
+    t.isTSTypeLiteral(type) &&
+    type.members.some(
+      (member) => t.isTSPropertySignature(member) && t.isIdentifier(member.key, { name: "params" }),
+    )
+  );
 }
 
 export function inferResponseTypeFromHandler(handlerNode: t.Node): string {
