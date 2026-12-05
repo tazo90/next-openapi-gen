@@ -12,6 +12,12 @@ import { parseTypeScriptFile } from "../../shared/parse-typescript.js";
 import { extractPathParameters } from "../../shared/strings.js";
 import type { DataTypes, ResolvedOpenApiConfig } from "../../shared/types.js";
 import type { DiscoveredRoute, FrameworkSource } from "../types.js";
+import {
+  convertFileRoutePath,
+  expandFileRouteSegments,
+  type FileRoutePathConvention,
+  type FileRoutePathVariant,
+} from "./file-route-path.js";
 import { applyHandlerInsightsToDataTypes } from "./handler-insights.js";
 
 const GENERIC_HTTP_EXPORTS = ["GET", "POST", "PUT", "PATCH", "DELETE", "loader", "action"] as const;
@@ -19,6 +25,8 @@ const FILENAME_HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", 
 const FILENAME_METHOD_RE = /\.(get|post|put|patch|delete|head|options)$/i;
 
 export type GenericRouteSourceOptions = {
+  /** File naming convention used to turn route files into OpenAPI paths. */
+  pathConvention?: FileRoutePathConvention | undefined;
   routeGroups?: boolean | undefined;
   fileExtensions?: string[] | undefined;
   fileNameFilter?: RegExp | undefined;
@@ -60,6 +68,32 @@ export class GenericRouteSource implements FrameworkSource {
   }
 
   public getRoutePath(filePath: string): string {
+    return this.getRoutePaths(filePath)[0]!;
+  }
+
+  /**
+   * All OpenAPI paths a route file serves. A file with optional segments (`[[lang]]`,
+   * `($lang)`, `{-$lang}`, SvelteKit/Astro rest params) serves one path with every segment
+   * and one per omitted combination, because OpenAPI path parameters are always required.
+   * The first entry is the path with every segment, as returned by {@link getRoutePath}.
+   */
+  public getRoutePaths(filePath: string): string[] {
+    return this.getRouteVariants(filePath).map((variant) => variant.routePath);
+  }
+
+  private getRouteVariants(filePath: string): FileRoutePathVariant[] {
+    const relativePath = this.getRelativeRoutePath(filePath);
+    const convention = this.options.pathConvention;
+    if (!convention) {
+      return [{ routePath: convertLegacyRoutePath(relativePath, this.options), omitted: [] }];
+    }
+
+    return expandFileRouteSegments(
+      convertFileRoutePath(relativePath, convention, { routeGroups: this.options.routeGroups }),
+    );
+  }
+
+  private getRelativeRoutePath(filePath: string): string {
     const normalizedApiDir = normalizePath(this.config.apiDir);
     const normalizedPath = normalizePath(filePath);
     const apiDirIndex = normalizedPath.indexOf(normalizedApiDir);
@@ -69,33 +103,16 @@ export class GenericRouteSource implements FrameworkSource {
     }
 
     let relativePath = normalizedPath.substring(apiDirIndex + normalizedApiDir.length);
-    relativePath = relativePath.replace(/\.(t|j)sx?$/, "");
+    relativePath = relativePath.replace(/\.[cm]?(t|j)sx?$/, "");
     if (this.options.methodFromFilename) {
       relativePath = relativePath.replace(FILENAME_METHOD_RE, "");
     }
-    relativePath = relativePath.replace(/\/index$/, "");
-    relativePath = relativePath.replace(/\/route$/, "");
     for (const segment of this.options.stripSegments ?? []) {
       const escaped = segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       relativePath = relativePath.replace(new RegExp(`/${escaped}$`), "");
     }
 
-    if (!relativePath.startsWith("/")) {
-      relativePath = `/${relativePath}`;
-    }
-
-    if (this.options.routeGroups !== false) {
-      relativePath = relativePath.replace(/\/\([^)]+\)/g, "");
-    }
-
-    relativePath = relativePath.replace(/\/\[\.\.\.(.*?)\]/g, "/{$1}");
-    relativePath = relativePath.replace(/\/\[([^\]]+)\]/g, "/{$1}");
-    relativePath = relativePath.replace(/\.\$([A-Za-z0-9_]+)/g, "/{$1}");
-    relativePath = relativePath.replace(/\/\$([A-Za-z0-9_]+)/g, "/{$1}");
-    relativePath = relativePath.replace(/\./g, "/");
-    relativePath = relativePath.replace(/\/+/g, "/").replace(/\/$/, "");
-
-    return relativePath || "/";
+    return relativePath;
   }
 
   public precheckFile(filePath: string): boolean {
@@ -118,6 +135,20 @@ export class GenericRouteSource implements FrameworkSource {
     filePath: string,
     routePath: string = this.getRoutePath(filePath),
   ): DiscoveredRoute[] {
+    const routes = this.processRoutePath(filePath, routePath);
+    const variants = this.getRouteVariants(filePath);
+    if (variants.length < 2 || variants[0]!.routePath !== routePath) {
+      return routes;
+    }
+
+    return variants.flatMap((variant, index) =>
+      routes.map((route) =>
+        index === 0 ? route : withRouteVariant(route, variant.routePath, variant.omitted),
+      ),
+    );
+  }
+
+  private processRoutePath(filePath: string, routePath: string): DiscoveredRoute[] {
     const ast = this.parseFile(filePath);
     const routes: DiscoveredRoute[] = [];
     const hasPathParams = extractPathParameters(routePath).length > 0;
@@ -397,6 +428,51 @@ function visitNode(node: t.Node, visitor: (current: t.Node) => void): void {
       visitNode(value as unknown as t.Node, visitor);
     }
   }
+}
+
+function convertLegacyRoutePath(relativePath: string, options: GenericRouteSourceOptions): string {
+  let routePath = relativePath.replace(/\/index$/, "").replace(/\/route$/, "");
+  if (!routePath.startsWith("/")) {
+    routePath = `/${routePath}`;
+  }
+
+  if (options.routeGroups !== false) {
+    routePath = routePath.replace(/\/\([^)]+\)/g, "");
+  }
+
+  routePath = routePath.replace(/\/\[\.\.\.(.*?)\]/g, "/{$1}");
+  routePath = routePath.replace(/\/\[([^\]]+)\]/g, "/{$1}");
+  routePath = routePath.replace(/\.\$([A-Za-z0-9_]+)/g, "/{$1}");
+  routePath = routePath.replace(/\/\$([A-Za-z0-9_]+)/g, "/{$1}");
+  routePath = routePath.replace(/\./g, "/");
+  routePath = routePath.replace(/\/+/g, "/").replace(/\/$/, "");
+
+  return routePath || "/";
+}
+
+/**
+ * Copies a route for a variant path without some optional segments. An explicit
+ * `@operationId` gets a `Without<Segment>` suffix so operation ids stay unique, and
+ * diagnostics are reported once, on the full path.
+ */
+function withRouteVariant(
+  route: DiscoveredRoute,
+  routePath: string,
+  omitted: string[],
+): DiscoveredRoute {
+  const { diagnostics: _diagnostics, ...dataTypes } = route.dataTypes;
+  const suffix = omitted
+    .map((segment) => segment.replace(/[{}]/g, ""))
+    .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
+    .join("And");
+
+  return {
+    ...route,
+    routePath,
+    dataTypes: dataTypes.operationId
+      ? { ...dataTypes, operationId: `${dataTypes.operationId}Without${suffix}` }
+      : dataTypes,
+  };
 }
 
 function normalizePath(value: string): string {

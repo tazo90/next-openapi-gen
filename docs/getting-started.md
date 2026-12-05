@@ -61,6 +61,29 @@ yarn add --dev next-openapi-gen
 Next.js is the default, so `pnpm exec openapi-gen init` and
 `pnpm exec openapi-gen init --framework next` are equivalent.
 
+### How file routes become OpenAPI paths
+
+File-routed frameworks follow their own naming rules:
+
+| Framework                     | Route file                                                  | OpenAPI path(s)                              |
+| ----------------------------- | ----------------------------------------------------------- | -------------------------------------------- |
+| SvelteKit                     | `[[lang]]/items/+server.ts`                                 | `/{lang}/items` and `/items`                 |
+| SvelteKit                     | `items/[id=integer]/+server.ts`                             | `/items/{id}`                                |
+| SvelteKit, Astro              | `files/[...path]`                                           | `/files/{path}` and `/files`                 |
+| SvelteKit, Nuxt, Astro        | `sitemap.xml/+server.ts`, `feed.xml.get.ts`, `data.json.ts` | `/sitemap.xml`, `/feed.xml`, `/data.json`    |
+| Nuxt                          | `files/[...path].get.ts`, `proxy/[...].ts`                  | `/files/{path}`, `/proxy/{_}`                |
+| Remix, React Router           | `files.$.ts`                                                | `/files/{splat}`                             |
+| TanStack Router               | `files/$.ts`                                                | `/files/{_splat}`                            |
+| Remix, React Router           | `($lang).about.ts`                                          | `/{lang}/about` and `/about`                 |
+| TanStack Router               | `{-$lang}/about.ts`                                         | `/{lang}/about` and `/about`                 |
+| Remix, React Router, TanStack | `_auth.login.ts`, `users_.$id.edit.ts`, `sitemap[.]xml.ts`  | `/login`, `/users/{id}/edit`, `/sitemap.xml` |
+
+Route groups such as `(admin)` are dropped (except in Remix and React Router, where parentheses
+mark optional segments). OpenAPI path parameters are always required, so a route with optional
+segments is documented once per variant: the full path first, then each path without one or more
+optional segments. An explicit `@operationId` on such a route gets a `Without<Segment>` suffix on
+the shorter paths, for example `listItems` and `listItemsWithoutLang`.
+
 ## First run
 
 Initialize the project:
