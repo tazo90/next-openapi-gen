@@ -173,6 +173,39 @@ function parsePropertyComment(
   return result;
 }
 
+/**
+ * Property options from the JSDoc block written directly above a declaration, for
+ * schemas built from the TypeScript checker, which sees the declaration's source
+ * position but not Babel's attached comments. `pos` is the declaration's full start
+ * (including leading trivia), as both compiler adapters report it.
+ */
+export function getLeadingJsDocPropertyOptions(
+  sourceText: string,
+  pos: number,
+): Omit<PropertyOptions, "required" | "nullable"> {
+  let jsDoc: string | undefined;
+  let index = pos;
+  while (index < sourceText.length) {
+    const char = sourceText[index]!;
+    if (/\s/.test(char)) {
+      index++;
+    } else if (sourceText.startsWith("//", index)) {
+      const lineEnd = sourceText.indexOf("\n", index);
+      index = lineEnd === -1 ? sourceText.length : lineEnd + 1;
+    } else if (sourceText.startsWith("/*", index)) {
+      const end = sourceText.indexOf("*/", index + 2);
+      if (end === -1) break;
+      const value = sourceText.slice(index + 2, end);
+      jsDoc = value.startsWith("*") ? value : undefined;
+      index = end + 2;
+    } else {
+      break;
+    }
+  }
+
+  return jsDoc ? parsePropertyComment(jsDoc) : {};
+}
+
 const INTEGER_FORMATS = new Set(["int32", "int64"]);
 
 /**

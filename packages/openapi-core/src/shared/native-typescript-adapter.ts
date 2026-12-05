@@ -718,11 +718,10 @@ class NativeTypeScriptAdapter implements TypeScriptCompilerAdapter {
     type: NativeType,
     checker: NativeCheckerApi,
     project: NativeProjectApi,
-  ): Pick<InferredResponseDefinition, "typeName" | "schema"> {
+  ): Pick<InferredResponseDefinition, "typeName" | "schema" | "fallbackSchema"> {
+    const schema = this.typeToOpenApiSchema(type, checker, project, new Set<string>());
     const typeName = this.extractNamedType(type, checker);
-    return typeName
-      ? { typeName }
-      : { schema: this.typeToOpenApiSchema(type, checker, project, new Set<string>()) };
+    return typeName ? { typeName, fallbackSchema: schema } : { schema };
   }
 
   private extractNamedResponseType(
