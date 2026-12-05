@@ -8,6 +8,7 @@ import {
   detectContentType,
   extractKeysFromLiteralType,
   getExampleForParam,
+  getPropertyKeyName,
   getPropertyOptions,
   getSchemaProcessorErrorMessage,
   isDateNode,
@@ -18,6 +19,7 @@ import {
   normalizeSchemaTypes,
   parseGenericTypeString,
   splitGenericTypeArguments,
+  toSchemaComponentName,
 } from "@workspace/openapi-core/schema/typescript/helpers.js";
 
 describe("TypeScript schema helpers", () => {
@@ -68,9 +70,9 @@ describe("TypeScript schema helpers", () => {
     // JSDoc comments precede their property (leading), not follow it (trailing).
     property.leadingComments = [{ type: "CommentLine", value: " display name" }] as never;
 
-    expect(getPropertyOptions(property, "body")).toEqual({
+    expect(getPropertyOptions(property)).toEqual({
+      // Optional means "may be absent", not "may be null".
       description: "display name",
-      nullable: true,
     });
     expect(extractKeysFromLiteralType(t.tsNumberKeyword())).toEqual([]);
     expect(extractKeysFromLiteralType(t.tsLiteralType(t.stringLiteral("slug")))).toEqual(["slug"]);
@@ -96,16 +98,13 @@ describe("TypeScript schema helpers", () => {
     };
 
     // /** @example "alive" */ → example only, no description
-    expect(getPropertyOptions(makeProperty('* @example "alive" '), "response")).toEqual({
+    expect(getPropertyOptions(makeProperty('* @example "alive" '))).toEqual({
       example: "alive",
     });
 
     // /** @format date-time @example "2025-11-26T22:00:00.000Z" */
     expect(
-      getPropertyOptions(
-        makeProperty('* @format date-time @example "2025-11-26T22:00:00.000Z" '),
-        "response",
-      ),
+      getPropertyOptions(makeProperty('* @format date-time @example "2025-11-26T22:00:00.000Z" ')),
     ).toEqual({
       format: "date-time",
       example: "2025-11-26T22:00:00.000Z",
@@ -113,7 +112,7 @@ describe("TypeScript schema helpers", () => {
 
     // /** Process uptime in seconds @example 123.45 */ → description + numeric example
     expect(
-      getPropertyOptions(makeProperty("* Process uptime in seconds @example 123.45 "), "response"),
+      getPropertyOptions(makeProperty("* Process uptime in seconds @example 123.45 ")),
     ).toEqual({
       description: "Process uptime in seconds",
       example: 123.45,
@@ -121,7 +120,7 @@ describe("TypeScript schema helpers", () => {
 
     // No comment → empty options (except nullable for body)
     const bare = t.tsPropertySignature(t.identifier("y"), t.tsTypeAnnotation(t.tsStringKeyword()));
-    expect(getPropertyOptions(bare, "response")).toEqual({});
+    expect(getPropertyOptions(bare)).toEqual({});
   });
 
   it("falls back to trailing comments when no leading comment is attached", () => {
@@ -131,7 +130,7 @@ describe("TypeScript schema helpers", () => {
       t.tsTypeAnnotation(t.tsStringKeyword()),
     );
     trailingOnly.trailingComments = [{ type: "CommentLine", value: " user email" }] as never;
-    expect(getPropertyOptions(trailingOnly, "response")).toEqual({
+    expect(getPropertyOptions(trailingOnly)).toEqual({
       description: "user email",
     });
 
@@ -144,7 +143,7 @@ describe("TypeScript schema helpers", () => {
     );
     both.leadingComments = [{ type: "CommentBlock", value: "* auth token" }] as never;
     both.trailingComments = [{ type: "CommentLine", value: " ignored" }] as never;
-    expect(getPropertyOptions(both, "response")).toEqual({
+    expect(getPropertyOptions(both)).toEqual({
       description: "auth token",
     });
 
@@ -161,7 +160,7 @@ describe("TypeScript schema helpers", () => {
     lineLeadingPlusTailing.trailingComments = [
       { type: "CommentLine", value: " real description" },
     ] as never;
-    expect(getPropertyOptions(lineLeadingPlusTailing, "response")).toEqual({
+    expect(getPropertyOptions(lineLeadingPlusTailing)).toEqual({
       description: "real description",
     });
 
@@ -173,7 +172,7 @@ describe("TypeScript schema helpers", () => {
     trailingWithTags.trailingComments = [
       { type: "CommentLine", value: " Process uptime in seconds @example 123.45" },
     ] as never;
-    expect(getPropertyOptions(trailingWithTags, "response")).toEqual({
+    expect(getPropertyOptions(trailingWithTags)).toEqual({
       description: "Process uptime in seconds",
       example: 123.45,
     });
@@ -191,7 +190,7 @@ describe("TypeScript schema helpers", () => {
     value.trailingComments = [
       { type: "CommentBlock", value: "* Next property's doc ", loc: loc(3) },
     ] as never;
-    expect(getPropertyOptions(value, "response")).toEqual({});
+    expect(getPropertyOptions(value)).toEqual({});
 
     const inline = t.tsPropertySignature(
       t.identifier("status"),
@@ -201,7 +200,7 @@ describe("TypeScript schema helpers", () => {
     inline.trailingComments = [
       { type: "CommentLine", value: " lifecycle status", loc: loc(2) },
     ] as never;
-    expect(getPropertyOptions(inline, "response")).toEqual({ description: "lifecycle status" });
+    expect(getPropertyOptions(inline)).toEqual({ description: "lifecycle status" });
   });
 
   it("renders inline {@link} tags in a property comment as text", () => {
@@ -211,7 +210,7 @@ describe("TypeScript schema helpers", () => {
         t.tsTypeAnnotation(t.tsStringKeyword()),
       );
       prop.leadingComments = [{ type: "CommentBlock", value }] as never;
-      return getPropertyOptions(prop, "response");
+      return getPropertyOptions(prop);
     };
 
     expect(withComment("* The fill, if any (see {@link ActiveFill}). ")).toEqual({
@@ -345,5 +344,23 @@ describe("TypeScript schema helpers", () => {
         contentType: "image/png, image/jpeg",
       },
     });
+  });
+
+  it("reads identifier, string-literal and numeric member keys", () => {
+    const member = (key: t.Expression, computed = false) => ({ key, computed });
+
+    expect(getPropertyKeyName(member(t.identifier("id")))).toBe("id");
+    expect(getPropertyKeyName(member(t.stringLiteral("x-api-key")))).toBe("x-api-key");
+    expect(getPropertyKeyName(member(t.numericLiteral(1)))).toBe("1");
+    expect(getPropertyKeyName(member(t.identifier("key"), true))).toBeNull();
+    expect(getPropertyKeyName({})).toBeNull();
+    expect(getPropertyKeyName(member(t.bigIntLiteral("1")))).toBeNull();
+  });
+
+  it("turns type expressions into valid component keys", () => {
+    expect(toSchemaComponentName("User")).toBe("User");
+    expect(toSchemaComponentName("Page<TUser>")).toBe("Page_TUser_");
+    expect(toSchemaComponentName("Page<User[]>")).toBe("Page_UserArray_");
+    expect(toSchemaComponentName("Map<string, Page<A>>")).toBe("Map_string_Page_A__");
   });
 });

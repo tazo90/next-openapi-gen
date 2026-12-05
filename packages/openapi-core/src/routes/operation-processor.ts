@@ -19,6 +19,7 @@ import type {
   OpenApiOperation,
   OpenApiParameter,
   OpenApiRequestBody,
+  OpenApiSchemaLike,
 } from "../shared/types.js";
 import { createCookieParameters } from "./cookie-parameters.js";
 import type { ResponseProcessor } from "./response-processor.js";
@@ -587,6 +588,17 @@ export class OperationProcessor {
     return undefined;
   }
 
+  /** `$ref` to the body type; `User[]` wraps it in an array, as responses do. */
+  private createBodySchemaReference(bodyType: string): OpenApiSchemaLike {
+    let schema: OpenApiSchemaLike = {
+      $ref: `#/components/schemas/${this.schemaProcessor.getSchemaReferenceName(bodyType, "body")}`,
+    };
+    for (let rest = bodyType.trim(); rest.endsWith("[]"); rest = rest.slice(0, -2)) {
+      schema = { type: "array", items: schema };
+    }
+    return schema;
+  }
+
   private createSchemaBackedRequestBody(dataTypes: DataTypes): OpenApiRequestBody {
     const bodyType = dataTypes.bodyType!;
     const contentType = this.schemaProcessor.detectContentType(bodyType, dataTypes.contentType);
@@ -616,12 +628,7 @@ export class OperationProcessor {
     const requestBody: OpenApiRequestBody = {
       content: {
         [contentType]: {
-          schema: {
-            $ref: `#/components/schemas/${this.schemaProcessor.getSchemaReferenceName(
-              bodyType,
-              "body",
-            )}`,
-          },
+          schema: this.createBodySchemaReference(bodyType),
           ...(dataTypes.requestExamples
             ? { examples: structuredClone(dataTypes.requestExamples) }
             : {}),

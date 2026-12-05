@@ -772,29 +772,25 @@
         "properties": {
           "content": {
             "type": "string",
-            "description": "Comment content",
-            "nullable": false
+            "description": "Comment content"
           },
           "attachmentIds": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "IDs of previously uploaded attachments",
-            "nullable": true
+            "description": "IDs of previously uploaded attachments"
           },
           "mentions": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "User IDs mentioned in the comment",
-            "nullable": true
+            "description": "User IDs mentioned in the comment"
           },
           "replyTo": {
             "type": "string",
-            "description": "Parent comment ID if this is a reply",
-            "nullable": true
+            "description": "Parent comment ID if this is a reply"
           }
         },
         "required": [
@@ -999,13 +995,11 @@
         "properties": {
           "email": {
             "type": "string",
-            "description": "user email",
-            "nullable": false
+            "description": "user email"
           },
           "password": {
             "type": "string",
-            "description": "user password",
-            "nullable": false
+            "description": "user password"
           }
         },
         "required": [
@@ -1050,40 +1044,35 @@
         "properties": {
           "content": {
             "type": "string",
-            "description": "Updated comment content",
-            "nullable": true
+            "description": "Updated comment content"
           },
           "addAttachmentIds": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "IDs of attachments to add",
-            "nullable": true
+            "description": "IDs of attachments to add"
           },
           "removeAttachmentIds": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "IDs of attachments to remove",
-            "nullable": true
+            "description": "IDs of attachments to remove"
           },
           "addMentions": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "User IDs to add to mentions",
-            "nullable": true
+            "description": "User IDs to add to mentions"
           },
           "removeMentions": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "User IDs to remove from mentions",
-            "nullable": true
+            "description": "User IDs to remove from mentions"
           }
         }
       },

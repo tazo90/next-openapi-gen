@@ -7,6 +7,7 @@ import type { ContentType, OpenAPIDefinition } from "../../shared/types.js";
 import { extractFunctionParameters, extractFunctionReturnType } from "./function-nodes.js";
 import {
   extractKeysFromLiteralType,
+  getPropertyKeyName,
   getPropertyOptions,
   isDateNode,
   mergePropertyOptions,
@@ -556,12 +557,11 @@ export function resolveTypeNodeSchema(host: TypeNodeSchemaHost, node: any): Open
     let additionalProperties: OpenAPIDefinition | boolean | undefined;
     node.members.forEach((member: any) => {
       if (t.isTSPropertySignature(member)) {
-        const key = member.key;
-        const propName = t.isIdentifier(key) ? key.name : t.isStringLiteral(key) ? key.value : null;
-        if (!propName) return;
+        const propName = getPropertyKeyName(member);
+        if (propName === null) return;
         const property = mergePropertyOptions(
           resolveTypeNodeSchema(host, member.typeAnnotation?.typeAnnotation),
-          getPropertyOptions(member, host.contentType),
+          getPropertyOptions(member),
         );
         // `readonly foo: string` — surface it in the emitted schema.
         if (member.readonly === true) property.readOnly = true;
@@ -635,9 +635,11 @@ export function resolveTypeNodeSchema(host: TypeNodeSchemaHost, node: any): Open
       return resolveTypeNodeSchema(host, nonNullableTypes[0]);
     }
 
-    // Fallback: standard oneOf, skipping null/undefined/void members.
-    const oneOf = nonNullableTypes.map((subNode: any) => resolveTypeNodeSchema(host, subNode));
-    const out: OpenAPIDefinition = { oneOf };
+    // Fallback: anyOf, skipping null/undefined/void members. A TypeScript union is not
+    // exclusive (a value can match several object members structurally), so `oneOf`
+    // would reject valid values; Zod unions emit `anyOf` for the same reason.
+    const anyOf = nonNullableTypes.map((subNode: any) => resolveTypeNodeSchema(host, subNode));
+    const out: OpenAPIDefinition = { anyOf };
     if (nullable) out.nullable = true;
     return out;
   }
