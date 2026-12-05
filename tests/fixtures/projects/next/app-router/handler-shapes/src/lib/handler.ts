@@ -8,3 +8,7 @@ export function withAuth(handler: Handler): Handler {
     return handler(request);
   };
 }
+
+export async function findPost(id: string): Promise<{ id: string; title: string } | undefined> {
+  return id === "post_1" ? { id, title: "Hello" } : undefined;
+}

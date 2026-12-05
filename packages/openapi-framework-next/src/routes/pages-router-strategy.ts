@@ -86,7 +86,7 @@ export class PagesRouterStrategy implements RouterStrategy {
                     dataTypes: applyHandlerInsightsToDataTypes(
                       dataTypes,
                       nodePath.node.declaration,
-                      { hasPathParams },
+                      { hasPathParams, method: dataTypes.method },
                     ),
                   });
                 }

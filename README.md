@@ -256,6 +256,8 @@ export async function POST(): Promise<NextResponse<SearchResponse>> {
 }
 ```
 
+Status-only returns such as `new Response(null, { status: 401 })` are documented by status code. Handlers passed to Hono and Express routes are inferred too: Hono's `c.json(x, 404)`, `c.text`, `c.html`, `c.body`, `c.redirect`, `c.notFound()` and `throw new HTTPException(401)`, and Express's `res.json`, `res.status(n).json`, `res.send`, `res.sendStatus` and `res.redirect`.
+
 Explicit `@response` tags still take precedence when you want stable schema names or exact response codes.
 
 ## Configuration

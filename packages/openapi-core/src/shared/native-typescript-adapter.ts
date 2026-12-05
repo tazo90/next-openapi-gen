@@ -582,12 +582,12 @@ class NativeTypeScriptAdapter implements TypeScriptCompilerAdapter {
       }
     }
 
-    if (
-      this.is("NewExpression", expression) &&
-      this.getText(expression.expression, sourceFile) === "Response" &&
-      this.getStatusCodeFromInit(expression.arguments?.[1]) === "204"
-    ) {
-      return { statusCode: "204", source: "typescript" };
+    if (this.is("NewExpression", expression)) {
+      const calleeText = this.getText(expression.expression, sourceFile);
+      const statusCode = this.getStatusCodeFromInit(expression.arguments?.[1]);
+      if ((calleeText === "Response" || calleeText === "NextResponse") && statusCode) {
+        return { statusCode, source: "typescript" };
+      }
     }
 
     return undefined;

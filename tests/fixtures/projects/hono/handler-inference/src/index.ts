@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
 
 import { CreatePostSchema, UpdatePostSchema } from "./schemas/posts";
 
@@ -20,6 +21,18 @@ app.patch("/posts/:id", async (c) => {
   }
   return c.json({ id: c.req.param("id"), ...input });
 });
+
+app.get("/posts/:id", (c) => {
+  if (!c.req.header("authorization")) {
+    throw new HTTPException(401, { message: "Sign in first" });
+  }
+  if (c.req.param("id") === "missing") {
+    return c.notFound();
+  }
+  return c.json({ id: c.req.param("id"), title: "Hello" });
+});
+
+app.get("/posts/:id/latest", (c) => c.redirect("/posts/post_1", 307));
 
 app.delete("/posts/:id", () => new Response(null, { status: 204 }));
 

@@ -660,3 +660,312 @@ describe("handler shapes", () => {
     ).toBeNull();
   });
 });
+
+describe("response helpers", () => {
+  const responsesOf = (source: string, options?: Parameters<typeof collectHandlerInsights>[1]) =>
+    collectHandlerInsights(getExpression(source), options).inferredResponses;
+
+  it("infers Hono context helpers and HTTPException", () => {
+    expect(
+      responsesOf(`(c) => {
+        if (a) throw new HTTPException(401, { message: "no" });
+        if (b) throw new HTTPException(status);
+        if (d) throw new Error("boom");
+        if (e) return c.notFound();
+        if (f) return c.json({ error: "bad" }, 400);
+        if (g) return c.text("teapot", 418);
+        if (h) return c.html(\`<p>hi</p>\`);
+        if (i) return c.body(null, 204);
+        if (j) return c.newResponse("accepted", { status: 202 });
+        if (k) return c.redirect("/next");
+        if (l) return c.redirect("/moved", 301);
+        if (m) return c.json();
+        if (n) return c.text();
+        if (o) return c.body();
+        if (p) return c.redirect();
+        if (q) return c.header("x", "y");
+        return c.json([{ id: "1" }]);
+      }`),
+    ).toEqual([
+      { statusCode: "401", source: "typescript" },
+      { statusCode: "404", source: "typescript" },
+      {
+        statusCode: "400",
+        schema: { type: "object", properties: { error: { type: "string" } }, required: ["error"] },
+        source: "typescript",
+      },
+      {
+        statusCode: "418",
+        contentType: "text/plain",
+        schema: { type: "string" },
+        source: "typescript",
+      },
+      {
+        statusCode: "200",
+        contentType: "text/html",
+        schema: { type: "string" },
+        source: "typescript",
+      },
+      { statusCode: "204", source: "typescript" },
+      {
+        statusCode: "202",
+        schema: { type: "string" },
+        contentType: "text/plain",
+        source: "typescript",
+      },
+      { statusCode: "302", description: "Redirect response", source: "typescript" },
+      { statusCode: "301", description: "Redirect response", source: "typescript" },
+      {
+        statusCode: "200",
+        schema: {
+          type: "array",
+          items: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+        },
+        source: "typescript",
+      },
+    ]);
+  });
+
+  it("infers Express response helpers on the response parameter", () => {
+    expect(
+      responsesOf(`async (req, res) => {
+        if (a) { res.status(404).json({ error: "missing" }); return; }
+        if (b) { res.status(422).set("x", "y").json({ error: "bad" }); return; }
+        if (c) { res.sendStatus(204); return; }
+        if (d) { res.sendStatus(code); return; }
+        if (e) { await res.status(500).send(); return; }
+        if (f) { res.status(400).send("Bad input"); return; }
+        if (g) { res.end(); return; }
+        if (h) { res.redirect("/login"); return; }
+        if (i) { res.redirect(301, "/moved"); return; }
+        if (j) { res.setHeader("x", "y"); return; }
+        if (k) { other.status(409).json({}); return; }
+        if (l) { res.json(...items); return; }
+        if (m) { res[method](); return; }
+        if (n) { log("noop"); return; }
+        return res.json({ ok: true });
+      }`),
+    ).toEqual([
+      expect.objectContaining({ statusCode: "404", schema: expect.any(Object) }),
+      expect.objectContaining({ statusCode: "422" }),
+      { statusCode: "204", source: "typescript" },
+      { statusCode: "500", source: "typescript" },
+      {
+        statusCode: "400",
+        contentType: "text/html",
+        schema: { type: "string" },
+        source: "typescript",
+      },
+      { statusCode: "200", source: "typescript" },
+      { statusCode: "302", description: "Redirect response", source: "typescript" },
+      { statusCode: "301", description: "Redirect response", source: "typescript" },
+      expect.objectContaining({ statusCode: "200", schema: expect.any(Object) }),
+    ]);
+  });
+
+  it("ignores Express-style calls when the handler has no response parameter", () => {
+    expect(responsesOf(`(req) => { res.status(404).json({}); }`)).toEqual([]);
+  });
+
+  it("records any literal status from new Response and new NextResponse", () => {
+    expect(
+      responsesOf(`async () => {
+        if (a) return new Response(null, { status: 401 });
+        if (b) return new NextResponse(null, { status: 303 });
+        if (c) return new Response("plain");
+        if (d) return new Response(stream);
+        if (e) return await Response.json({ ok: true });
+        if (f) return Response.redirect("/a", 308);
+        if (g) return Response.error();
+        return NextResponse.redirect("/b");
+      }`),
+    ).toEqual([
+      { statusCode: "401", source: "typescript" },
+      { statusCode: "303", source: "typescript" },
+      {
+        statusCode: "200",
+        schema: { type: "string" },
+        contentType: "text/plain",
+        source: "typescript",
+      },
+      {
+        statusCode: "200",
+        schema: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] },
+        source: "typescript",
+      },
+      { statusCode: "308", description: "Redirect response", source: "typescript" },
+      { statusCode: "307", description: "Redirect response", source: "typescript" },
+    ]);
+  });
+
+  it("describes object literal keys and falls back to a bare object for spreads", () => {
+    expect(
+      responsesOf(`() => {
+        if (a) return Response.json({ id, "x-key": 1, nested: { flag: true }, list: [] });
+        if (b) return Response.json({ ...rest });
+        if (c) return Response.json({ [key]: 1 });
+        if (d) return Response.json({ 1: "one" });
+        if (e) return Response.json({ method() {} });
+        return Response.json({});
+      }`).map((response) => response.schema),
+    ).toEqual([
+      {
+        type: "object",
+        properties: {
+          id: {},
+          "x-key": { type: "number" },
+          nested: { type: "object", properties: { flag: { type: "boolean" } }, required: ["flag"] },
+          list: { type: "array" },
+        },
+        required: ["id", "x-key", "nested", "list"],
+      },
+      { type: "object" },
+      { type: "object" },
+      { type: "object" },
+      { type: "object" },
+      { type: "object" },
+    ]);
+  });
+
+  it("flags Response.json payloads whose shape needs the TypeScript checker", () => {
+    const needsChecker = (body: string) =>
+      collectHandlerInsights(getExpression(`async () => { ${body} }`)).payloadShapeNeedsChecker;
+
+    expect(needsChecker(`return Response.json({ ok: true, items: [1, "a"], n: null });`)).toBe(
+      false,
+    );
+    expect(needsChecker(`return Response.json(post);`)).toBe(true);
+    expect(needsChecker(`return NextResponse.json({ post });`)).toBe(true);
+    expect(needsChecker(`return Response.json([post]);`)).toBe(true);
+    expect(needsChecker(`return Response.json([, 1]);`)).toBe(true);
+    expect(needsChecker(`return Response.json({ [key]: 1 });`)).toBe(true);
+    expect(needsChecker(`return Response.json({ ...rest });`)).toBe(true);
+    expect(needsChecker(`return Response.json();`)).toBe(false);
+    expect(needsChecker(`return c.json(post);`)).toBe(false);
+    expect(needsChecker(`return Response.text(post);`)).toBe(false);
+    expect(needsChecker(`return Response.json(new ReadableStream());`)).toBe(false);
+  });
+});
+
+describe("body parsing", () => {
+  it.each([
+    ["parseAsync", "await CreateUser.parseAsync(await request.json())"],
+    ["safeParseAsync", "await CreateUser.safeParseAsync(await request.json())"],
+    ["spa", "await CreateUser.spa(await request.json())"],
+    ["a schema namespace member", "schemas.CreateUser.parse(await request.json())"],
+  ])("recognizes %s", (_name, call) => {
+    const insights = collectHandlerInsights(
+      getExportedHandler(`export async function POST(request: Request) { const input = ${call}; }`),
+    );
+
+    expect(insights.inferredBodyType).toBe("CreateUser");
+  });
+
+  it("ignores computed schema members and unknown methods", () => {
+    for (const call of [
+      "schemas[name].parse(await request.json())",
+      "getSchema().parse(await request.json())",
+      "CreateUser.validate(await request.json())",
+    ]) {
+      expect(
+        collectHandlerInsights(
+          getExportedHandler(`export async function POST(request: Request) { ${call}; }`),
+        ).inferredBodyType,
+      ).toBe("");
+    }
+  });
+});
+
+describe("method-scoped handlers (pages router)", () => {
+  const source = `export default function handler(req, res) {
+    if (req.method === "GET") {
+      const filters = ListSchema.parse(req.query);
+      res.status(200).json([]);
+      return;
+    }
+
+    switch (req.method) {
+      case "PUT":
+      case "PATCH":
+        UpdateSchema.parse(req.body);
+        res.status(202).json({ ok: true });
+        break;
+      case "POST":
+        CreateSchema.parse(req.body);
+        res.status(201).json({ ok: true });
+        break;
+      default:
+        res.status(405).end();
+    }
+  }`;
+  const handler = () => {
+    const statement = parseTypeScriptFile(source).program.body[0];
+    if (!statement || !t.isExportDefaultDeclaration(statement)) {
+      throw new Error("Expected a default export");
+    }
+    return statement.declaration;
+  };
+  const insightsFor = (method?: string) => collectHandlerInsights(handler(), { method });
+  const statusCodes = (method?: string) =>
+    insightsFor(method).inferredResponses.map((response) => response.statusCode);
+
+  it("only keeps the branch that runs for the documented method", () => {
+    expect(statusCodes("GET")).toEqual(["200"]);
+    expect(insightsFor("GET").inferredQueryParamsType).toBe("ListSchema");
+    expect(statusCodes("POST")).toEqual(["201"]);
+    expect(insightsFor("POST").inferredBodyType).toBe("CreateSchema");
+    expect(statusCodes("put")).toEqual(["202"]);
+    expect(insightsFor("PUT").inferredBodyType).toBe("UpdateSchema");
+    expect(statusCodes("DELETE")).toEqual(["405"]);
+  });
+
+  it("keeps every branch without a method", () => {
+    expect(statusCodes()).toEqual(["200", "202", "201", "405"]);
+  });
+
+  it("handles reversed guards, else branches and switches without a default", () => {
+    const insights = (body: string, method: string) =>
+      collectHandlerInsights(getExpression(`(req, res) => { ${body} }`), {
+        method,
+      }).inferredResponses.map((response) => response.statusCode);
+
+    expect(
+      insights(
+        `if ("POST" == req.method) res.status(201).end(); else res.status(405).end();`,
+        "POST",
+      ),
+    ).toEqual(["201"]);
+    expect(
+      insights(
+        `if (req.method === "POST") res.status(201).end(); else res.status(405).end();`,
+        "GET",
+      ),
+    ).toEqual(["405"]);
+    expect(insights(`if (req.method === "POST") res.status(201).end();`, "GET")).toEqual([]);
+    expect(
+      insights(`if (req.method !== "POST") res.status(405).end(); res.status(201).end();`, "POST"),
+    ).toEqual(["405", "201"]);
+    expect(insights(`if (req.method === method) res.status(201).end();`, "POST")).toEqual(["201"]);
+    expect(
+      insights(
+        `if (req.method === "GET") throw new HTTPException(400); res.status(201).end();`,
+        "GET",
+      ),
+    ).toEqual(["400"]);
+    expect(
+      insights(
+        `if (req.method === "GET") { res.status(200).end(); } res.status(405).end();`,
+        "GET",
+      ),
+    ).toEqual(["200", "405"]);
+    expect(insights(`switch (req.method) { case "GET": res.status(200).end(); }`, "POST")).toEqual(
+      [],
+    );
+    expect(
+      insights(
+        `switch (kind) { case "a": res.status(200).end(); break; default: res.status(400).end(); }`,
+        "POST",
+      ),
+    ).toEqual(["200", "400"]);
+  });
+});
