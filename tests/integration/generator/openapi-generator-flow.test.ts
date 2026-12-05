@@ -288,7 +288,8 @@ describe.sequential("OpenApiGenerator integration flow", () => {
           (entry) =>
             entry.code === "missing-path-params-type" && entry.routePath === "/diagnostics/{id}",
         ),
-      ).toHaveLength(2);
+        // GET and DELETE report the same missing @path type; it is listed once.
+      ).toHaveLength(1);
 
       const pathKeys = Object.keys(spec.paths ?? {});
       expect(pathKeys.indexOf("/reports")).toBeLessThan(pathKeys.indexOf("/reports/{id}/summary"));

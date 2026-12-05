@@ -422,7 +422,12 @@ export class RouteProcessor {
     try {
       discoveredRoutes.forEach(({ method, filePath: routeFilePath, routePath, dataTypes }) => {
         measurePerformance(this.performanceProfile, "registerRouteMs", () => {
-          this.registerRoute(method, routeFilePath, routePath, dataTypes);
+          const register = () => this.registerRoute(method, routeFilePath, routePath, dataTypes);
+          if (this.diagnostics) {
+            this.diagnostics.withScope({ filePath: routeFilePath, routePath }, register);
+          } else {
+            register();
+          }
         });
       });
 

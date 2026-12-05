@@ -107,6 +107,8 @@ export class SchemaProcessor {
   private typeToFileIndex: Map<string, string> = new Map();
   private indexedReExportFiles: Set<string> = new Set();
   private currentFilePath: string = ""; // Track the file being processed
+  /** The name a caller (usually a route) asked for; a miss on it belongs to that caller. */
+  private requestedSchemaName: string | undefined;
 
   constructor(
     schemaDir: string | string[],
@@ -238,6 +240,21 @@ export class SchemaProcessor {
   }
 
   public findSchemaDefinition(schemaName: string, contentType: ContentType): OpenAPIDefinition {
+    if (this.requestedSchemaName !== undefined) {
+      return this.findRequestedSchemaDefinition(schemaName, contentType);
+    }
+    this.requestedSchemaName = schemaName;
+    try {
+      return this.findRequestedSchemaDefinition(schemaName, contentType);
+    } finally {
+      this.requestedSchemaName = undefined;
+    }
+  }
+
+  private findRequestedSchemaDefinition(
+    schemaName: string,
+    contentType: ContentType,
+  ): OpenAPIDefinition {
     // Assign type that is actually processed
     this.contentType = contentType;
 
@@ -598,7 +615,10 @@ export class SchemaProcessor {
           code: "schema-not-found",
           severity: "warning",
           message: `No TypeScript or Zod schema definition found for "${typeName}"; emitting an empty schema.`,
-          filePath: this.currentFilePath || undefined,
+          // The last scanned schema file says nothing about a name the caller asked for;
+          // leave the location to the caller's diagnostic scope.
+          filePath:
+            typeName === this.requestedSchemaName ? undefined : this.currentFilePath || undefined,
           metadata: {
             typeName,
             contextFile,
