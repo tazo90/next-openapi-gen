@@ -194,6 +194,118 @@ export async function GET() {}
       project.cleanup();
     }
   });
+
+  it("invalidates after editing a schema file imported from outside schemaDir", async () => {
+    const project = copyProjectFixture(
+      getProjectFixturePath("next", "app-router", "cache-dependencies"),
+    );
+
+    try {
+      materializeTemplateVariant(project.root, "3.2", {
+        cache: true,
+        generatedDir: ".openapi-cache",
+      });
+
+      const first = await withProjectCwd(project.root, () => generateProject());
+      expect(first.cached).toBe(false);
+      expect(
+        Object.keys(
+          readGeneratedSpec(project.root).components.schemas.AuditSchema?.properties ?? {},
+        ),
+      ).toEqual(["createdBy", "createdAt"]);
+
+      const sharedFile = path.join(project.root, "src", "lib", "shared.ts");
+      fs.writeFileSync(
+        sharedFile,
+        fs
+          .readFileSync(sharedFile, "utf8")
+          .replace(
+            "createdAt: z.string().datetime(),",
+            "createdAt: z.string().datetime(),\n  source: z.string(),",
+          ),
+      );
+
+      const afterSharedEdit = await withProjectCwd(project.root, () => generateProject());
+      expect(afterSharedEdit.cached).toBe(false);
+      expect(
+        Object.keys(
+          readGeneratedSpec(project.root).components.schemas.AuditSchema?.properties ?? {},
+        ),
+      ).toEqual(["createdBy", "createdAt", "source"]);
+
+      const unchanged = await withProjectCwd(project.root, () => generateProject());
+      expect(unchanged.cached).toBe(true);
+    } finally {
+      project.cleanup();
+    }
+  });
+
+  it("rewrites an output file that was edited or replaced since the cached run", async () => {
+    const project = copyProjectFixture(
+      getProjectFixturePath("next", "app-router", "cache-dependencies"),
+    );
+    const outputFile = path.join(project.root, "public", "openapi.json");
+
+    try {
+      materializeTemplateVariant(project.root, "3.2", {
+        cache: true,
+        generatedDir: ".openapi-cache",
+      });
+
+      await withProjectCwd(project.root, () => generateProject());
+      const generated = fs.readFileSync(outputFile, "utf8");
+
+      fs.writeFileSync(outputFile, "{}\n");
+      const afterEdit = await withProjectCwd(project.root, () => generateProject());
+      expect(afterEdit.cached).toBe(true);
+      expect(fs.readFileSync(outputFile, "utf8")).toBe(generated);
+
+      fs.rmSync(outputFile);
+      const afterDelete = await withProjectCwd(project.root, () => generateProject());
+      expect(afterDelete.cached).toBe(true);
+      expect(fs.readFileSync(outputFile, "utf8")).toBe(generated);
+
+      const unchanged = await withProjectCwd(project.root, () => generateProject());
+      expect(unchanged.cached).toBe(true);
+      expect(fs.readFileSync(outputFile, "utf8")).toBe(generated);
+    } finally {
+      project.cleanup();
+    }
+  });
+
+  it("re-resolves reused route fragments when a same-named type is added", async () => {
+    const project = copyProjectFixture(getProjectFixturePath("next", "app-router", "core-flow"));
+
+    try {
+      materializeTemplateVariant(project.root, "3.2", {
+        cache: true,
+        generatedDir: ".openapi-cache",
+      });
+
+      await withProjectCwd(project.root, () => generateProject());
+      fs.writeFileSync(
+        path.join(project.root, "src", "schemas", "a-report.ts"),
+        "export interface ReportSummary {\n  title: string;\n}\n",
+      );
+
+      const afterAdd = await withProjectCwd(project.root, () => generateProject());
+      const cachedSpec = readGeneratedSpec(project.root);
+      process.env.OPENAPI_GEN_CACHE = "0";
+      try {
+        await withProjectCwd(project.root, () => generateProject());
+      } finally {
+        delete process.env.OPENAPI_GEN_CACHE;
+      }
+
+      expect(afterAdd.cached).toBe(false);
+      expect(readGeneratedSpec(project.root).components.schemas.ReportSummary?.properties).toEqual({
+        title: { type: "string" },
+      });
+      expect(cachedSpec).toEqual(readGeneratedSpec(project.root));
+    } finally {
+      project.cleanup();
+    }
+  });
 });
 
 function readGeneratedSpec(projectRoot: string) {

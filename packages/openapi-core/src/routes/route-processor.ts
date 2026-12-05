@@ -317,6 +317,7 @@ export class RouteProcessor {
     };
 
     this.schemaProcessor.preprocessZodSchemas();
+    this.dropFragmentsOnSchemaNameChanges();
 
     this.source.getScanRoots().forEach((rootDir) => {
       if (fs.existsSync(rootDir)) {
@@ -385,12 +386,48 @@ export class RouteProcessor {
     if (
       fragment.mtimeMs !== stat.mtimeMs ||
       fragment.size !== stat.size ||
-      fragment.cacheKey !== this.getRouteFragmentCacheKey(routePath)
+      fragment.cacheKey !== this.getRouteFragmentCacheKey(routePath) ||
+      !this.resolvesToSameSchemaFiles(fragment)
     ) {
       return undefined;
     }
 
     return fragment;
+  }
+
+  /**
+   * Fragments inline nested types without recording every name they resolved, so when a
+   * schema name already declared in the previous run gains or loses a declaring file (a second
+   * `ReportSummary`, a moved declaration), none of them can be trusted.
+   */
+  private dropFragmentsOnSchemaNameChanges(): void {
+    if (!this.runtime) {
+      return;
+    }
+
+    const previousIndex = this.runtime.routeScan.schemaNameIndex;
+    const currentIndex = this.schemaProcessor.getSchemaNameIndex();
+    this.runtime.routeScan.schemaNameIndex = currentIndex;
+    if (
+      previousIndex &&
+      Object.entries(previousIndex).some(
+        ([schemaName, files]) => !haveSameEntries(files, currentIndex[schemaName] ?? []),
+      )
+    ) {
+      this.runtime.routeScan.routeFragments.clear();
+    }
+  }
+
+  /**
+   * A schema name can resolve to a different declaration when files are added or edited
+   * elsewhere (for example a second `ReportSummary`), so a fragment is reused only while its
+   * schema names still map to the files it was built from.
+   */
+  private resolvesToSameSchemaFiles(fragment: CachedRouteFragment): boolean {
+    return haveSameEntries(
+      this.schemaProcessor.getSchemaFilesForNames(fragment.schemaNames),
+      fragment.schemaDependencies,
+    );
   }
 
   private applyRouteFragment(fragment: CachedRouteFragment, addDiagnostics = true): void {
@@ -432,7 +469,7 @@ export class RouteProcessor {
         this.schemaProcessor.getInternalSchemas(),
       );
       const schemas = getSchemaDelta(schemasBefore, this.schemaProcessor.getDefinedSchemas());
-      const schemaDependencies = this.schemaProcessor.getSchemaDependencyFiles(
+      const schemaNames = this.schemaProcessor.getSchemaDependencyNames(
         {
           ...schemas,
           ...internalSchemas,
@@ -441,6 +478,7 @@ export class RouteProcessor {
         },
         collectRouteSchemaNames(discoveredRoutes),
       );
+      const schemaDependencies = this.schemaProcessor.getSchemaFilesForNames(schemaNames);
       return {
         cacheKey: this.getRouteFragmentCacheKey(routePath),
         diagnostics: structuredClone(this.diagnostics?.getAll().slice(diagnosticsBefore) ?? []),
@@ -448,6 +486,7 @@ export class RouteProcessor {
         mtimeMs: stat.mtimeMs,
         paths: this.pathDefinitions,
         schemaDependencies,
+        schemaNames,
         schemas,
         size: stat.size,
         tags: this.tagDefinitions,
@@ -635,4 +674,8 @@ function collectRouteSchemaNames(
 
 function missingFrameworkSourceFactory(): never {
   throw new Error("A framework source factory is required to scan routes.");
+}
+
+function haveSameEntries(left: string[], right: string[]): boolean {
+  return left.length === right.length && left.every((value, index) => value === right[index]);
 }
