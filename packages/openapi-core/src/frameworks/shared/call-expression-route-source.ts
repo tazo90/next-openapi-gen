@@ -14,6 +14,11 @@ import { extractPathParameters } from "../../shared/strings.js";
 import type { DataTypes, ResolvedOpenApiConfig } from "../../shared/types.js";
 import type { DiscoveredRoute, FrameworkSource } from "../types.js";
 import { applyHandlerInsightsToDataTypes } from "./handler-insights.js";
+import {
+  applyValidatorMiddlewareSchemas,
+  collectValidatorMiddlewareSchemas,
+  type ValidatorMiddlewareSchemas,
+} from "./validator-middleware.js";
 
 const DEFAULT_METHOD_CALLEES = [
   "get",
@@ -75,6 +80,7 @@ type RouteRecord = {
   methods: string[];
   paths: string[];
   handler: t.Node;
+  validators: ValidatorMiddlewareSchemas;
   callComments: t.Comment[];
   statement: t.Node | null;
 };
@@ -249,6 +255,7 @@ export class CallExpressionRouteSource implements FrameworkSource {
             methods,
             paths,
             handler: getHandlerArgument(nodePath.node) ?? nodePath.node,
+            validators: collectValidatorMiddlewareSchemas(nodePath.node),
             callComments: getChainedCallComments(nodePath.node),
             statement: nodePath.getStatementParent()?.node ?? null,
           });
@@ -291,9 +298,10 @@ export class CallExpressionRouteSource implements FrameworkSource {
         const hasPathParams = extractPathParameters(routePath).length > 0;
         let dataTypes = dataTypesByPathParams.get(hasPathParams);
         if (!dataTypes) {
-          dataTypes = applyHandlerInsightsToDataTypes(jsDocDataTypes, record.handler, {
-            hasPathParams,
-          });
+          dataTypes = applyValidatorMiddlewareSchemas(
+            applyHandlerInsightsToDataTypes(jsDocDataTypes, record.handler, { hasPathParams }),
+            record.validators,
+          );
           dataTypesByPathParams.set(hasPathParams, dataTypes);
         }
 

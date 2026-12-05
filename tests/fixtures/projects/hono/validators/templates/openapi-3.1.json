@@ -1,0 +1,17 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Hono Validators",
+    "version": "1.0.0",
+    "description": "Fixture for Hono validator middleware request inference"
+  },
+  "framework": {
+    "kind": "hono",
+    "modulePath": "./src/index.ts"
+  },
+  "apiDir": "./src",
+  "schemaDir": "./src",
+  "schemaType": "zod",
+  "outputFile": "openapi.json",
+  "outputDir": "./public"
+}
