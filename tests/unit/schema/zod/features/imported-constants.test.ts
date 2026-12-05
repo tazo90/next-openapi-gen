@@ -114,19 +114,24 @@ describe("Zod features › constants imported through a tsconfig path alias", ()
       expect.objectContaining({
         code: "unresolved-zod-argument",
         severity: "warning",
-        metadata: { method: "max", line: 3 },
+        metadata: { method: "max", line: 3, schema: "ReportSchema" },
       }),
       expect.objectContaining({
         code: "unresolved-zod-argument",
-        metadata: { method: "describe", name: "RUNTIME_LIMIT", line: 4 },
+        metadata: { method: "describe", name: "RUNTIME_LIMIT", line: 4, schema: "ReportSchema" },
       }),
       expect.objectContaining({
         code: "unresolved-zod-argument",
-        metadata: { method: "startsWith", line: 5 },
+        metadata: {
+          method: "startsWith",
+          name: "PREFIXES.beta",
+          line: 5,
+          schema: "ReportSchema",
+        },
       }),
       expect.objectContaining({
         code: "unresolved-zod-argument",
-        metadata: { method: "max", name: "RUNTIME_LIMIT", line: 6 },
+        metadata: { method: "max", name: "RUNTIME_LIMIT", line: 6, schema: "ReportSchema" },
       }),
     ]);
   });

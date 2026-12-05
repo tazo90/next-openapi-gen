@@ -205,12 +205,12 @@ describe("ZodSchemaConverter", () => {
       expect.objectContaining({
         code: "unknown-zod-helper",
         severity: "warning",
-        metadata: { name: "mystery" },
+        metadata: { name: "mystery", line: 1 },
       }),
       expect.objectContaining({
         code: "unknown-zod-method",
         severity: "warning",
-        metadata: { name: "mysteryMethod" },
+        metadata: { name: "mysteryMethod", line: 1 },
       }),
     ]);
   });
@@ -270,7 +270,7 @@ describe("ZodSchemaConverter", () => {
       expect.objectContaining({
         code: "unresolved-zod-enum",
         severity: "warning",
-        metadata: { name: "UnknownEnum" },
+        metadata: { name: "UnknownEnum", line: 1 },
       }),
       expect.objectContaining({
         code: "malformed-zod-discriminated-union",
@@ -456,7 +456,7 @@ export const EnvelopeSchema = createEnvelope({
         expect.objectContaining({
           code: "unresolved-zod-reference",
           severity: "warning",
-          metadata: { name: "group" },
+          metadata: expect.objectContaining({ name: "group" }),
         }),
       ]);
     });
@@ -502,7 +502,7 @@ export const EnvelopeSchema = createEnvelope({
         expect.objectContaining({
           code: "unresolved-zod-reference",
           severity: "warning",
-          metadata: { name: "field" },
+          metadata: expect.objectContaining({ name: "field" }),
         }),
       ]);
     });

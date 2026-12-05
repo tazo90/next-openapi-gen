@@ -256,6 +256,62 @@ export async function GET() {}`,
     expect(writeSpy).toHaveBeenCalledWith(expect.stringContaining("warning: 1"));
   });
 
+  it("prints each diagnostic with its file, line and schema", async () => {
+    const spinner = {
+      start: vi.fn<MockFn>().mockReturnThis(),
+      succeed: vi.fn<MockFn>(),
+    };
+    const schemaFile = path.join(process.cwd(), "src", "schemas", "billing.ts");
+    const generateProject = vi.fn<MockFn>(async () => ({
+      artifacts: [],
+      diagnostics: [
+        {
+          code: "unknown-zod-method",
+          severity: "warning",
+          message: 'Unknown Zod chain method "exclude" was ignored.',
+          filePath: schemaFile,
+          metadata: { name: "exclude", line: 82, schema: "customerPortalQuoteSchema" },
+        },
+        {
+          code: "schema-not-found",
+          severity: "warning",
+          message: 'No schema definition found for "Invoice".',
+          filePath: "src/app/api/invoices/route.ts",
+          routePath: "/invoices",
+          metadata: { typeName: "Invoice" },
+        },
+        {
+          code: "schema-dir-empty",
+          severity: "info",
+          message: "No schema files found.",
+          filePath: path.resolve(process.cwd(), "..", "elsewhere"),
+        },
+      ],
+      diagnosticsFailOn: "never",
+      outputFile: "/tmp/openapi.json",
+    }));
+    const writeSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+
+    const { generate } = await loadGenerateModule(spinner, () => {
+      vi.doMock("@workspace/openapi-core", () => ({
+        generateProject,
+        watchProject: vi.fn<MockFn>(),
+      }));
+    });
+
+    await generate({});
+    const output = writeSpy.mock.calls.map(([chunk]) => String(chunk)).join("");
+    expect(output).toContain(
+      `    - unknown-zod-method ${path.join("src", "schemas", "billing.ts")}:82 [customerPortalQuoteSchema]: Unknown Zod chain method "exclude" was ignored.`,
+    );
+    expect(output).toContain(
+      '    - schema-not-found src/app/api/invoices/route.ts /invoices [Invoice]: No schema definition found for "Invoice".',
+    );
+    expect(output).toContain(
+      `    - schema-dir-empty ${path.resolve(process.cwd(), "..", "elsewhere")}: No schema files found.`,
+    );
+  });
+
   it("fails on error diagnostics and ignores them when fail-on is never", async () => {
     const spinner = {
       start: vi.fn<MockFn>().mockReturnThis(),

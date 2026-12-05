@@ -41,6 +41,7 @@ import {
   processZodIntersection,
   processZodLiteral,
   processZodPrimitiveNode,
+  describeExpression,
   processZodTuple,
   processZodUnion,
 } from "./node-helpers.js";
@@ -290,7 +291,9 @@ export class ZodSchemaConverter {
   currentContentType: ContentType = "response";
   private readonly fileAccess: ZodConverterFileAccess;
   private readonly runtimeExporter = new ZodRuntimeExporter();
-  private diagnostics: DiagnosticsCollector | undefined;
+  private diagnostics: Pick<DiagnosticsCollector, "add"> | undefined;
+  /** Nodes being converted, innermost last; locates diagnostics. */
+  private readonly nodeStack: t.Node[] = [];
   private readonly emittedUnknownDiagnostics = new Set<string>();
   /** Where each Zod schema name is declared, as `file:line`, to detect reused names. */
   private readonly schemaDeclarationSites = new Map<string, Set<string>>();
@@ -314,7 +317,9 @@ export class ZodSchemaConverter {
     this.schemaDirs = dirs.map((d) => path.resolve(d));
     this.apiDir = apiDir ? path.resolve(apiDir) : undefined;
     this.fileAccess = fileAccess;
-    this.diagnostics = diagnostics;
+    this.diagnostics = diagnostics && {
+      add: (diagnostic) => diagnostics.add(this.locateDiagnostic(diagnostic)),
+    };
     this.performanceProfile = performanceProfile;
     this.runtimeState = runtimeState;
     if (fileASTCache) {
@@ -947,7 +952,31 @@ export class ZodSchemaConverter {
    * Process a Zod node and convert it to OpenAPI schema
    */
   processZodNode(node: t.Node): OpenApiSchema {
-    return convertZodNode(this as never, node);
+    this.nodeStack.push(node);
+    try {
+      return convertZodNode(this as never, node);
+    } finally {
+      this.nodeStack.pop();
+    }
+  }
+
+  /**
+   * Fill in where a diagnostic comes from: the file, the line of the innermost node being
+   * converted, and the schema being converted. Values the caller set win.
+   */
+  private locateDiagnostic(diagnostic: Diagnostic): Diagnostic {
+    const line = this.nodeStack.findLast((node) => node.loc)?.loc?.start.line;
+    const schema = [...this.processingSchemas].at(-1);
+    const metadata = {
+      ...(line === undefined ? {} : { line }),
+      ...(schema === undefined ? {} : { schema }),
+      ...diagnostic.metadata,
+    };
+    return {
+      ...diagnostic,
+      ...(!diagnostic.filePath && this.currentFilePath ? { filePath: this.currentFilePath } : {}),
+      ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
+    };
   }
 
   private warnIfUnknownZodHelper(helperName: string): void {
@@ -2569,7 +2598,8 @@ function describeExpression(node: t.Node): string {
 
 /** Symbols the author can act on, or `null` when the argument names none. */
 function namedIdentifiers(node: t.Node): string | null {
-  if (t.isIdentifier(node)) return node.name;
+  const described = describeExpression(node);
+  if (described) return described;
   if (t.isTemplateLiteral(node)) {
     const names = node.expressions.filter((expression) => t.isIdentifier(expression));
     return names.length > 0 ? names.map((expression) => expression.name).join(", ") : null;

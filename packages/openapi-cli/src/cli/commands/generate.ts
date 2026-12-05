@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import ora from "ora";
 
 import type { Diagnostic, DiagnosticFailOn } from "@workspace/openapi-core";
@@ -63,14 +65,40 @@ function printDiagnostics(diagnostics: Diagnostic[]): void {
 
     lines.push(`  ${severity}: ${items.length}`);
     for (const diagnostic of items) {
-      const location = [diagnostic.filePath, diagnostic.routePath].filter(Boolean).join(" ");
-      lines.push(
-        `    - ${diagnostic.code}${location ? ` (${location})` : ""}: ${diagnostic.message}`,
-      );
+      lines.push(`    - ${formatDiagnostic(diagnostic)}`);
     }
   }
 
   process.stderr.write(`${lines.join("\n")}\n`);
+}
+
+/** `code file:line route [identifier]: message`, leaving out the parts that are unknown. */
+function formatDiagnostic(diagnostic: Diagnostic): string {
+  const metadata = diagnostic.metadata ?? {};
+  const line = typeof metadata.line === "number" ? metadata.line : undefined;
+  const file = diagnostic.filePath
+    ? `${toDisplayPath(diagnostic.filePath)}${line === undefined ? "" : `:${line}`}`
+    : undefined;
+  const identifier = [metadata.schema, metadata.schemaName, metadata.typeName].find(
+    (value): value is string => typeof value === "string" && value.length > 0,
+  );
+  const location = [
+    diagnostic.code,
+    file,
+    diagnostic.routePath,
+    identifier ? `[${identifier}]` : undefined,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return `${location}: ${diagnostic.message}`;
+}
+
+function toDisplayPath(filePath: string): string {
+  if (!path.isAbsolute(filePath)) {
+    return filePath;
+  }
+  const relative = path.relative(process.cwd(), filePath);
+  return relative.startsWith("..") || path.isAbsolute(relative) ? filePath : relative;
 }
 
 function shouldFailOnDiagnostics(
