@@ -41,7 +41,9 @@ export type SharedZodGenerationRuntime = {
   preScanned: boolean;
   processedFileSchemaPairs: Set<string>;
   schemaNameToFiles: Map<string, Set<string>>;
+  schemaSourceNames: Map<string, string>;
   schemaVariantRefs: Map<string, string>;
+  typeAliasComponentNames: Set<string>;
   typeToSchemaMapping: Record<string, string>;
   variantSensitiveSchemaNames: Set<string>;
   zodImportAlias: Map<string, readonly string[]>;
@@ -218,7 +220,9 @@ function createSharedZodGenerationRuntime(): SharedZodGenerationRuntime {
     preScanned: false,
     processedFileSchemaPairs: new Set(),
     schemaNameToFiles: new Map(),
+    schemaSourceNames: new Map(),
     schemaVariantRefs: new Map(),
+    typeAliasComponentNames: new Set(),
     typeToSchemaMapping: {},
     variantSensitiveSchemaNames: new Set(),
     zodImportAlias: new Map(),
@@ -265,7 +269,9 @@ function clearZodRuntime(runtime: SharedZodGenerationRuntime): void {
   runtime.preScanned = false;
   runtime.processedFileSchemaPairs.clear();
   runtime.schemaNameToFiles.clear();
+  runtime.schemaSourceNames.clear();
   runtime.schemaVariantRefs.clear();
+  runtime.typeAliasComponentNames.clear();
   runtime.zodImportAlias.clear();
   runtime.variantSensitiveSchemaNames.clear();
 }
