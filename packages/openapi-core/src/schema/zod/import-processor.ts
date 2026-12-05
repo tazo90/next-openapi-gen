@@ -14,6 +14,11 @@ type ZodImportProcessingResult = {
    * Defaults to `"z"` for files that don't import `z` (e.g. barrel re-exports).
    */
   zodLocalName: string;
+  /**
+   * Every local binding that refers to a Zod namespace in this file, in source order.
+   * A file can import both `{ z } from "zod"` and `* as zm from "zod/mini"`.
+   */
+  zodLocalNames: string[];
   /** Import path for the Zod package when present (`zod`, `zod/mini`, etc.). */
   zodImportSource?: string;
 };
@@ -21,7 +26,7 @@ type ZodImportProcessingResult = {
 export function processImports(ast: t.File): ZodImportProcessingResult {
   const importedModules: Record<string, string> = {};
   const drizzleZodImports = new Set<string>();
-  let zodLocalName = "z";
+  const zodLocalNames: string[] = [];
   let zodImportSource: string | undefined;
 
   traverse(ast, {
@@ -48,14 +53,14 @@ export function processImports(ast: t.File): ZodImportProcessingResult {
                 ? imported.value
                 : "";
             if (importedName === "z") {
-              zodLocalName = specifier.local.name;
+              zodLocalNames.push(specifier.local.name);
             }
           } else if (
             t.isImportDefaultSpecifier(specifier) ||
             t.isImportNamespaceSpecifier(specifier)
           ) {
             // `import z from "zod"` or `import * as zod from "zod"`.
-            zodLocalName = specifier.local.name;
+            zodLocalNames.push(specifier.local.name);
           }
         });
       }
@@ -71,7 +76,8 @@ export function processImports(ast: t.File): ZodImportProcessingResult {
   const result: ZodImportProcessingResult = {
     importedModules,
     drizzleZodImports: [...drizzleZodImports],
-    zodLocalName,
+    zodLocalName: zodLocalNames.at(-1) ?? "z",
+    zodLocalNames: zodLocalNames.length > 0 ? [...new Set(zodLocalNames)] : ["z"],
   };
   if (zodImportSource) {
     result.zodImportSource = zodImportSource;

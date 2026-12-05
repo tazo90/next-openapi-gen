@@ -2,9 +2,11 @@ import * as t from "@babel/types";
 
 import { logger } from "../../shared/logger.js";
 import type { OpenApiSchema } from "../../shared/types.js";
+import type { ZodLocalNames } from "./compat.js";
 import { DrizzleZodProcessor } from "./drizzle-zod-processor.js";
 import { FUNCTIONAL_WRAPPER_HELPERS } from "./functional-checks.js";
 import { applyNullableWrapper } from "./nullability.js";
+import { stripTypeWrappers } from "./type-wrappers.js";
 
 export type ZodNodeHost = {
   convertZodSchemaToOpenApi: (schemaName: string) => OpenApiSchema | null;
@@ -25,7 +27,7 @@ export type ZodNodeHost = {
     ast: t.File,
     imports: Record<string, string>,
   ) => t.Node | null;
-  getCurrentZodLocalName: () => string;
+  getCurrentZodLocalNames: () => readonly string[];
   getSchemaReferenceName: (schemaName: string) => string;
   getStoredSchema: (schemaName: string) => OpenApiSchema | undefined;
   isZodLocalName: (name: string) => boolean;
@@ -49,14 +51,17 @@ export type ZodNodeHost = {
   runtimeExporter: {
     exportSchema: (
       node: t.Node,
-      options: { contentType: string; zodLocalName: string },
+      options: { contentType: string; zodLocalName: ZodLocalNames },
     ) => OpenApiSchema | null;
   };
   shouldUseRuntimeExport: (node: t.Node) => boolean;
   warnIfUnknownZodHelper: (helperName: string) => void;
+  reportUnsupportedZodExpression: (node: t.Node) => void;
 };
 
-export function convertZodNode(converter: ZodNodeHost, node: t.Node): OpenApiSchema {
+export function convertZodNode(converter: ZodNodeHost, inputNode: t.Node): OpenApiSchema {
+  const node = stripTypeWrappers(inputNode);
+
   // Handle drizzle-zod helper functions (e.g., createInsertSchema, createSelectSchema)
   if (
     t.isCallExpression(node) &&
@@ -76,7 +81,7 @@ export function convertZodNode(converter: ZodNodeHost, node: t.Node): OpenApiSch
   if (converter.shouldUseRuntimeExport(node)) {
     const runtimeSchema = converter.runtimeExporter.exportSchema(node, {
       contentType: converter.currentContentType,
-      zodLocalName: converter.getCurrentZodLocalName(),
+      zodLocalName: converter.getCurrentZodLocalNames(),
     });
     if (runtimeSchema) {
       converter.currentSchemaUsedRuntimeExport = true;
@@ -329,5 +334,6 @@ export function convertZodNode(converter: ZodNodeHost, node: t.Node): OpenApiSch
   }
 
   logger.debug("Unknown Zod schema node:", node);
-  return { type: "object" };
+  converter.reportUnsupportedZodExpression(node);
+  return {};
 }

@@ -13,6 +13,7 @@ import { logger } from "../../shared/logger.js";
 import { parseTypeScriptFile } from "../../shared/parse-typescript.js";
 import { type ResolvedLiteral, SymbolResolver } from "../../shared/symbol-resolver.js";
 import type { ContentType, Diagnostic, OpenApiSchema } from "../../shared/types.js";
+import { isZodBindingName, type ZodLocalNames } from "./compat.js";
 import {
   expandFactoryCall,
   extractReturnNode,
@@ -51,6 +52,7 @@ import {
   returnsZodSchemaNode,
 } from "./prescan.js";
 import { ZodRuntimeExporter } from "./runtime-exporter.js";
+import { stripTypeWrappers } from "./type-wrappers.js";
 import { applyZodChainMethod as applyZodChainMethodValue } from "./zod-chain.js";
 import { convertZodNode } from "./zod-node.js";
 
@@ -272,7 +274,7 @@ export class ZodSchemaConverter {
   /** Reverse index: schema name -> file(s) that declare it. Populated during pre-scan. */
   schemaNameToFiles: Map<string, Set<string>> = new Map();
   /** Per-file import alias for the `zod` module (`import { z as zod }` sets this to `"zod"`). */
-  zodImportAlias: Map<string, string> = new Map();
+  zodImportAlias: Map<string, readonly string[]> = new Map();
   /** Per-file Zod import source (`zod`, `zod/mini`, etc.). */
   zodImportSource: Map<string, string> = new Map();
   /** Schema variable names whose component name was overridden via .meta({ id }). These must
@@ -732,7 +734,7 @@ export class ZodSchemaConverter {
           this.drizzleZodImports.add(importName);
         });
         this.fileImportsCache.set(filePath, importedModules);
-        this.zodImportAlias.set(filePath, resolution.zodLocalName);
+        this.zodImportAlias.set(filePath, resolution.zodLocalNames);
         if (resolution.zodImportSource) {
           this.zodImportSource.set(filePath, resolution.zodImportSource);
         }
@@ -981,6 +983,33 @@ export class ZodSchemaConverter {
   }
 
   /**
+   * Report an expression the converter does not recognize as Zod (a cast it cannot see
+   * through, a Valibot schema, a helper on an unknown binding). It is emitted as `{}`.
+   */
+  private reportUnsupportedZodExpression(node: t.Node): void {
+    const expression = describeExpression(node);
+    const line = node.loc?.start.line;
+    const key = `unsupported-zod-expression:${this.currentFilePath ?? ""}:${line ?? ""}:${expression}`;
+    if (!this.diagnostics || this.emittedUnknownDiagnostics.has(key)) {
+      return;
+    }
+    this.emittedUnknownDiagnostics.add(key);
+
+    this.diagnostics.add({
+      code: "unsupported-zod-expression",
+      severity: "warning",
+      message: `Could not convert "${expression}" to an OpenAPI schema; emitted an unconstrained schema ({}). Only Zod schemas are supported here.`,
+      ...(this.currentFilePath ? { filePath: this.currentFilePath } : {}),
+      metadata: {
+        expression,
+        ...(line ? { line } : {}),
+        suggestedFix:
+          "Use a Zod schema, or describe the value with a TypeScript type and schemaType 'typescript'.",
+      },
+    });
+  }
+
+  /**
    * Process a Zod lazy schema: z.lazy(() => Schema)
    */
   processZodLazy(node: t.CallExpression): OpenApiSchema {
@@ -1082,9 +1111,7 @@ export class ZodSchemaConverter {
           ...(this.currentFilePath ? { filePath: this.currentFilePath } : {}),
         });
       },
-      zodLocalName: this.currentFilePath
-        ? (this.zodImportAlias.get(this.currentFilePath) ?? "z")
-        : "z",
+      zodLocalName: this.getCurrentZodLocalNames(),
     };
   }
 
@@ -1146,7 +1173,9 @@ export class ZodSchemaConverter {
         }
         continue;
       }
-      inlinedProperties.push(prop);
+      inlinedProperties.push(
+        t.isObjectProperty(prop) ? { ...prop, value: stripTypeWrappers(prop.value) } : prop,
+      );
     }
 
     inlinedProperties.forEach((prop, index) => {
@@ -1346,15 +1375,13 @@ export class ZodSchemaConverter {
     return (
       this.isOptional(node) ||
       this.hasOptionalMethod(node) ||
-      isOptionalUnionCall(node, this.getCurrentZodLocalName())
+      isOptionalUnionCall(node, this.getCurrentZodLocalNames())
     );
   }
 
   private isZodLocalName(name: string | undefined): boolean {
     if (!name) return false;
-    if (name === "z") return true;
-    const alias = this.currentFilePath ? this.zodImportAlias.get(this.currentFilePath) : undefined;
-    return alias === name;
+    return isZodBindingName(name, this.getCurrentZodLocalNames());
   }
 
   /**
@@ -1687,8 +1714,7 @@ export class ZodSchemaConverter {
       return false;
     }
 
-    const zodLocalName = this.getCurrentZodLocalName();
-    const helperPath = getZodRuntimeHelperPath(node, zodLocalName);
+    const helperPath = getZodRuntimeHelperPath(node, this.getCurrentZodLocalNames());
     if (helperPath) {
       const helperName = helperPath.join(".");
       return (
@@ -1941,18 +1967,24 @@ export class ZodSchemaConverter {
    * Check if a Zod schema is optional
    */
   isOptional(node: t.CallExpression): boolean {
-    return isOptionalCall(node, this.getCurrentZodLocalName());
+    return isOptionalCall(node, this.getCurrentZodLocalNames());
   }
 
   /**
    * Check if a node has .optional() in its method chain
    */
   hasOptionalMethod(node: t.CallExpression): boolean {
-    return hasOptionalMethod(node, this.getCurrentZodLocalName());
+    return hasOptionalMethod(node, this.getCurrentZodLocalNames());
   }
 
+  /** The primary Zod binding of the current file, used to build synthetic `z.*` nodes. */
   private getCurrentZodLocalName(): string {
-    return this.currentFilePath ? (this.zodImportAlias.get(this.currentFilePath) ?? "z") : "z";
+    return this.getCurrentZodLocalNames()[0] ?? "z";
+  }
+
+  /** Every Zod namespace binding the current file declares. */
+  private getCurrentZodLocalNames(): readonly string[] {
+    return (this.currentFilePath && this.zodImportAlias.get(this.currentFilePath)) || ["z"];
   }
 
   /**
@@ -2004,13 +2036,13 @@ export class ZodSchemaConverter {
   private indexSchemaNamesInFile(filePath: string): void {
     try {
       const ast = this.getParsedFile(filePath);
-      const { importedModules, drizzleZodImports, zodLocalName, zodImportSource } =
+      const { importedModules, drizzleZodImports, zodLocalNames, zodImportSource } =
         collectImportMetadata(ast);
       drizzleZodImports.forEach((importName) => {
         this.drizzleZodImports.add(importName);
       });
       this.fileImportsCache.set(filePath, importedModules);
-      this.zodImportAlias.set(filePath, zodLocalName);
+      this.zodImportAlias.set(filePath, zodLocalNames);
       if (zodImportSource) {
         this.zodImportSource.set(filePath, zodImportSource);
       }
@@ -2043,7 +2075,7 @@ export class ZodSchemaConverter {
       try {
         const ast = this.getParsedFile(filePath, content);
 
-        const { importedModules, drizzleZodImports, zodLocalName, zodImportSource } =
+        const { importedModules, drizzleZodImports, zodLocalNames, zodImportSource } =
           collectImportMetadata(ast);
         drizzleZodImports.forEach((importName) => {
           this.drizzleZodImports.add(importName);
@@ -2051,7 +2083,7 @@ export class ZodSchemaConverter {
 
         // Cache imports + alias for this file
         this.fileImportsCache.set(filePath, importedModules);
-        this.zodImportAlias.set(filePath, zodLocalName);
+        this.zodImportAlias.set(filePath, zodLocalNames);
         if (zodImportSource) {
           this.zodImportSource.set(filePath, zodImportSource);
         }
@@ -2264,8 +2296,7 @@ export class ZodSchemaConverter {
    * Check if node is Zod schema
    */
   isZodSchema(node: t.Node): boolean {
-    const alias = this.currentFilePath ? this.zodImportAlias.get(this.currentFilePath) : undefined;
-    return isZodSchemaNode(node, this.drizzleZodImports, alias ?? "z");
+    return isZodSchemaNode(node, this.drizzleZodImports, this.getCurrentZodLocalNames());
   }
 
   /**
@@ -2360,7 +2391,7 @@ function areSchemasEquivalent(left: OpenApiSchema, right: OpenApiSchema): boolea
 
 function getZodRuntimeHelperPath(
   node: t.CallExpression,
-  zodLocalName: string = "z",
+  zodLocalName: ZodLocalNames = "z",
 ): string[] | null {
   if (!t.isMemberExpression(node.callee) || !t.isIdentifier(node.callee.property)) {
     return null;
@@ -2381,7 +2412,20 @@ function getZodRuntimeHelperPath(
     return null;
   }
 
-  return currentObject.name === "z" || currentObject.name === zodLocalName ? path : null;
+  return isZodBindingName(currentObject.name, zodLocalName) ? path : null;
+}
+
+/** A short source-like label for a diagnostic, e.g. `v.object(...)`. */
+function describeExpression(node: t.Node): string {
+  if (t.isIdentifier(node)) return node.name;
+  if (t.isMemberExpression(node) && !t.isPrivateName(node.property)) {
+    const property = t.isIdentifier(node.property) ? node.property.name : "[...]";
+    return `${describeExpression(node.object)}.${property}`;
+  }
+  if (t.isCallExpression(node) && !t.isV8IntrinsicIdentifier(node.callee)) {
+    return `${describeExpression(node.callee)}(...)`;
+  }
+  return node.type;
 }
 
 /** Symbols the author can act on, or `null` when the argument names none. */
