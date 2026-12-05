@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 
 type MockFn = (...args: unknown[]) => unknown;
 
+import { DiagnosticsCollector } from "@workspace/openapi-core/diagnostics/collector.js";
 import { OperationProcessor } from "@workspace/openapi-core/routes/operation-processor.js";
+import {
+  createDefaultPathParamsSchema,
+  createRequestParamsSchema,
+} from "@workspace/openapi-core/schema/typescript/schema-content.js";
 
 describe("OperationProcessor", () => {
   it("builds mutation operations with auth, path params, and referenced request bodies", () => {
@@ -201,7 +206,7 @@ describe("OperationProcessor", () => {
     expect(schemaProcessor.detectContentType).not.toHaveBeenCalled();
   });
 
-  it("uses explicit path params and falls back to generated responses for root routes", () => {
+  it("drops explicit path params a root route has no segment for and falls back to generated responses", () => {
     const schemaProcessor = {
       getSchemaContent: vi.fn<MockFn>(({ responseType }: { responseType?: string }) =>
         responseType
@@ -257,7 +262,8 @@ describe("OperationProcessor", () => {
         summary: undefined,
         description: undefined,
         tags: [""],
-        parameters: [{ in: "path", name: "slug", required: true, schema: { type: "string" } }],
+        // "/" has no {slug} segment, so the schema's path parameter is not emitted.
+        parameters: [],
         responses: {
           200: {
             description: "Fallback",
@@ -270,6 +276,116 @@ describe("OperationProcessor", () => {
       { type: "object", properties: { ok: { type: "boolean" } } },
       "Fallback",
     );
+  });
+
+  it("takes path parameters from the route path and reports schema properties that differ", () => {
+    const schemaProcessor = {
+      getSchemaContent: vi.fn<MockFn>(() => ({
+        params: undefined,
+        querystring: undefined,
+        pathParams: {
+          type: "object",
+          required: ["companyBankAccountId", "organizationId"],
+          properties: {
+            companyBankAccountId: { type: "string", format: "uuid" },
+            organizationId: { type: "string", format: "uuid" },
+            include: { type: "string", in: "query" },
+          },
+        },
+        body: undefined,
+        responses: {},
+      })),
+      createRequestParamsSchema: vi.fn<MockFn>((params, isPathParam) =>
+        createRequestParamsSchema(params, isPathParam),
+      ),
+      createDefaultPathParamsSchema: vi.fn<MockFn>((names) => createDefaultPathParamsSchema(names)),
+      ensureSchemaResolved: vi.fn<MockFn>(),
+    };
+    const responseProcessor = {
+      supportsRequestBody: vi.fn<MockFn>(() => false),
+      processResponses: vi.fn<MockFn>(() => ({ 200: { description: "OK" } })),
+    };
+    const diagnostics = new DiagnosticsCollector();
+    const routePath = "/organizations/{organizationId}/company-bank-accounts/{bankAccountId}";
+
+    const processor = new OperationProcessor(schemaProcessor, responseProcessor, { diagnostics });
+    const result = processor.processOperation(
+      "GET",
+      routePath,
+      { pathParamsType: "companyBankAccountParamsSchema" },
+      ["organizationId", "bankAccountId"],
+      "app/api/organizations/[organizationId]/company-bank-accounts/[bankAccountId]/route.ts",
+    );
+
+    // Path parameters follow the path template: organizationId keeps its schema, and
+    // bankAccountId, which the schema does not declare, gets the default string schema
+    // after the schema's parameters. companyBankAccountId is not in the path, so it is
+    // not emitted.
+    expect(
+      result.definition.parameters?.map((parameter) =>
+        "in" in parameter ? [parameter.in, parameter.name, parameter.schema] : parameter,
+      ),
+    ).toEqual([
+      ["path", "organizationId", { type: "string", format: "uuid" }],
+      ["query", "include", { type: "string" }],
+      ["path", "bankAccountId", { type: "string" }],
+    ]);
+    expect(diagnostics.getAll()).toEqual([
+      expect.objectContaining({
+        code: "path-params-mismatch",
+        severity: "warning",
+        routePath,
+        message: expect.stringContaining(
+          '"companyBankAccountParamsSchema" declares "companyBankAccountId", which is not a segment of the path',
+        ),
+        metadata: expect.objectContaining({
+          unmatchedProperties: ["companyBankAccountId"],
+          missingProperties: ["bankAccountId"],
+        }),
+      }),
+    ]);
+    expect(diagnostics.getAll()[0]?.message).toContain(
+      'path segment "{bankAccountId}" has no matching property',
+    );
+  });
+
+  it("keeps the schema's parameter order and reports nothing when the path parameters match", () => {
+    const schemaProcessor = {
+      getSchemaContent: vi.fn<MockFn>(() => ({
+        params: undefined,
+        querystring: undefined,
+        pathParams: {
+          type: "object",
+          properties: { itemId: { type: "string" }, organizationId: { type: "string" } },
+        },
+        body: undefined,
+        responses: {},
+      })),
+      createRequestParamsSchema: vi.fn<MockFn>((params, isPathParam) =>
+        createRequestParamsSchema(params, isPathParam),
+      ),
+      createDefaultPathParamsSchema: vi.fn<MockFn>(),
+      ensureSchemaResolved: vi.fn<MockFn>(),
+    };
+    const responseProcessor = {
+      supportsRequestBody: vi.fn<MockFn>(() => false),
+      processResponses: vi.fn<MockFn>(() => ({ 200: { description: "OK" } })),
+    };
+    const diagnostics = new DiagnosticsCollector();
+
+    const processor = new OperationProcessor(schemaProcessor, responseProcessor, { diagnostics });
+    const result = processor.processOperation(
+      "GET",
+      "/organizations/{organizationId}/items/{itemId}",
+      { pathParamsType: "itemParamsSchema" },
+      ["organizationId", "itemId"],
+    );
+
+    expect(
+      result.definition.parameters?.map((parameter) => ("name" in parameter ? parameter.name : "")),
+    ).toEqual(["itemId", "organizationId"]);
+    expect(diagnostics.getAll()).toEqual([]);
+    expect(schemaProcessor.createDefaultPathParamsSchema).not.toHaveBeenCalled();
   });
 
   it("adds inferred query parameters that are missing from schema-driven params", () => {
@@ -441,7 +557,8 @@ describe("OperationProcessor", () => {
 
     expect(result.definition.operationId).toBe("put-reports");
     expect(result.definition.tags).toEqual(["Reports"]);
-    expect(result.definition.parameters).toEqual([{ name: "teamId", in: "path" }]);
+    // "/reports" has no {teamId} segment, so the schema's path parameter is not emitted.
+    expect(result.definition.parameters).toEqual([]);
     expect(result.definition.requestBody).toBeUndefined();
     expect(result.definition.responses).toEqual({
       200: { description: "Generated response" },
