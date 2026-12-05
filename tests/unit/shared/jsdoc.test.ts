@@ -133,6 +133,76 @@ describe("jsdoc", () => {
     expect(nextLine?.description).toBe("Mail support@example.com\nfor access.");
   });
 
+  it("keeps a hard-wrapped first paragraph instead of cutting it at line one", () => {
+    // One sentence wrapped over two lines becomes the whole summary.
+    const wrapped = parseJSDocBlock(`*
+ * List the invoices of the active workspace, newest
+ * first, including drafts.
+ * @openapi
+ `);
+    expect(wrapped.summary).toBe(
+      "List the invoices of the active workspace, newest first, including drafts.",
+    );
+    expect(wrapped.description).toBe("");
+
+    // A wrapped paragraph with several sentences: the first sentence is the summary and
+    // the rest of the prose (later paragraphs included) becomes the description.
+    const prose = parseJSDocBlock(`*
+ * \`POST /api/hooks/<token>\`: the trigger URL of an incoming endpoint. The token
+ * picks the endpoint, which verifies the signature and stores the delivery in
+ * the webhook inbox.
+ *
+ * It needs no session.
+ * @openapi
+ `);
+    expect(prose.summary).toBe(
+      "`POST /api/hooks/<token>`: the trigger URL of an incoming endpoint.",
+    );
+    expect(prose.description).toBe(
+      "The token\npicks the endpoint, which verifies the signature and stores the delivery in\n" +
+        "the webhook inbox.\n\nIt needs no session.",
+    );
+
+    // A single-line summary stays as it is; a second paragraph becomes the description,
+    // and an explicit @description still wins.
+    const single = parseJSDocBlock(`*
+ * Get users. Returns everyone.
+ *
+ * Results are paginated.
+ * @openapi
+ `);
+    expect(single.summary).toBe("Get users. Returns everyone.");
+    expect(single.description).toBe("Results are paginated.");
+    const explicit = parseJSDocBlock(`*
+ * Get users
+ *
+ * Results are paginated.
+ * @description Explicit text
+ `);
+    expect(explicit.summary).toBe("Get users");
+    expect(explicit.description).toBe("Explicit text");
+  });
+
+  it("keeps @examples values that contain an @", () => {
+    const data = parseJSDocBlock(`*
+ * @examples request:invite:{"email":"ada@example.com","role":"admin"}
+ * @examples query:byEmail:"grace@example.com"
+ * @openapi
+ `);
+    expect(data.requestExamples).toEqual({
+      invite: { value: { email: "ada@example.com", role: "admin" } },
+    });
+    expect(data.queryExamples).toEqual({ byEmail: { value: "grace@example.com" } });
+  });
+
+  it("reads schemas named Optional or Required as body types, not flags", () => {
+    expect(parseJSDocBlock("@openapi\n@body Optional")).toMatchObject({ bodyType: "Optional" });
+    const required = parseJSDocBlock("@openapi\n@requestBody Required required");
+    expect(required.bodyType).toBe("Required");
+    expect(required.requestBodyRequired).toBe(true);
+    expect(parseJSDocBlock("@openapi\n@body Optional optional").bodyType).toBe("Optional");
+  });
+
   it("returns empty metadata when no JSDoc is attached", () => {
     const data = getExportCommentData("export const GET = async () => {};");
 
