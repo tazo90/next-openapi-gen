@@ -42,6 +42,7 @@ export type TypeNodeSchemaHost = {
   ) => OpenAPIDefinition;
   resolveImportPath: (importPath: string, fromFilePath: string) => string | null;
   resolveType: (typeName: string) => OpenAPIDefinition;
+  resolveScopedTypeName: (typeName: string) => string;
   schemaIdAliases: Record<string, string>;
   schemaTypes: string[];
   symbolResolver: SymbolResolver;
@@ -448,6 +449,14 @@ export function resolveTypeNodeSchema(host: TypeNodeSchemaHost, node: any): Open
         `Record<...> used with ${node.typeParameters?.params.length ?? 0} type parameters; expected 2`,
       );
       return { type: "object", additionalProperties: true };
+    }
+
+    // Another schema file declaring the same name must not change what this reference means.
+    if (!node.typeParameters || node.typeParameters.params.length === 0) {
+      const scopedTypeName = host.resolveScopedTypeName(typeName);
+      if (scopedTypeName !== typeName) {
+        return host.findSchemaDefinition(scopedTypeName, host.contentType);
+      }
     }
 
     // When the original type name is hidden behind an `@id` alias and the
