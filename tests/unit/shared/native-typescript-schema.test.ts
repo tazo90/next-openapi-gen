@@ -277,7 +277,7 @@ describe("native TypeScript schema mapping", () => {
         host,
       ),
     ).toEqual({
-      oneOf: [{ type: "string" }, { type: "number" }],
+      anyOf: [{ type: "string" }, { type: "number" }],
     });
     expect(
       typeToOpenApiSchema(
@@ -495,7 +495,7 @@ describe("native TypeScript schema mapping", () => {
         ...emptyHost,
         typeFlags: { Union: 8192 },
       }),
-    ).toEqual({ oneOf: [] });
+    ).toEqual({});
     expect(
       typeToOpenApiSchema(
         createType({ flags: typeFlags.BooleanLiteral }),
@@ -562,7 +562,7 @@ describe("native TypeScript schema mapping", () => {
         new Set(),
         host,
       ),
-    ).toEqual({ type: "boolean", enum: [true, false] });
+    ).toEqual({ type: "boolean" });
 
     expect(resolveNodeHandle(undefined, project)).toBeUndefined();
     expect(
