@@ -680,7 +680,19 @@ function transformSchema(
     nextSchema.discriminator = nextDiscriminator;
   }
 
-  return nextSchema;
+  return unwrapSingleAllOf(nextSchema);
+}
+
+/**
+ * `{ allOf: [X] }` with nothing beside it means exactly `X`. A wrapper with siblings stays:
+ * OpenAPI 3.0 ignores the siblings of a `$ref`, so they need the `allOf`.
+ */
+function unwrapSingleAllOf(schema: OpenApiSchema): OpenApiSchema {
+  const [member] = schema.allOf ?? [];
+  if (schema.allOf?.length === 1 && Object.keys(schema).length === 1 && isRecord(member)) {
+    return member;
+  }
+  return schema;
 }
 
 /**

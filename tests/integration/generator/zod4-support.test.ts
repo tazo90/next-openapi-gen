@@ -40,7 +40,7 @@ describe("Zod 4 generator coverage", () => {
             name: "next",
             required: false,
             schema: {
-              allOf: [{ $ref: "#/components/schemas/SafeRedirectPathSchema" }],
+              $ref: "#/components/schemas/SafeRedirectPathSchema",
             },
           }),
         ]),
