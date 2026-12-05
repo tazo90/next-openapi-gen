@@ -311,6 +311,21 @@ export class OperationProcessor {
       deepMerge(definition, structuredClone(openapiOverride) as Record<string, unknown>);
     }
 
+    if (!definition.responses || Object.keys(definition.responses).length === 0) {
+      definition.responses = { default: { description: "Default response" } };
+      this.diagnostics?.add({
+        code: "missing-response",
+        severity: "warning",
+        message: `${method.toUpperCase()} ${routePath} has no documented or inferred response; emitted a default response.`,
+        filePath,
+        routePath,
+        metadata: {
+          suggestedFix:
+            "Add @response <SchemaName>, return Response.json(...) from the handler, or add a response via @openapi.",
+        },
+      });
+    }
+
     return {
       routePath,
       method,

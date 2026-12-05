@@ -12,7 +12,7 @@ import { parseTypeScriptFile } from "../../shared/parse-typescript.js";
 import { extractPathParameters } from "../../shared/strings.js";
 import type { ResolvedOpenApiConfig } from "../../shared/types.js";
 import type { DiscoveredRoute, FrameworkSource } from "../types.js";
-import { applyHandlerInsightsToDataTypes } from "./handler-insights.js";
+import { applyHandlerInsightsToDataTypes, getFunctionLikeNode } from "./handler-insights.js";
 
 const DEFAULT_METHOD_CALLEES = ["get", "post", "put", "patch", "delete"] as const;
 const METHOD_BY_CALLEE: Record<string, string> = {
@@ -391,7 +391,8 @@ function getHandlerArgument(node: t.CallExpression): t.Node | null {
       argument &&
       (t.isFunctionExpression(argument) ||
         t.isArrowFunctionExpression(argument) ||
-        t.isIdentifier(argument))
+        t.isIdentifier(argument) ||
+        (t.isCallExpression(argument) && getFunctionLikeNode(argument)))
     ) {
       return argument;
     }
