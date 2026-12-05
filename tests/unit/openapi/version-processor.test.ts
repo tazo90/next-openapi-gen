@@ -869,6 +869,73 @@ describe("OpenAPI version processor", () => {
       nullable: true,
     });
   });
+
+  it.each(["3.0", "3.1", "3.2"] as const)(
+    "unwraps a single-member allOf that has no siblings (%s)",
+    (version) => {
+      const finalized = getOpenApiVersionProcessor(version).finalize(
+        createDocumentFromTemplate({
+          openapi: "3.2.0",
+          info: { title: "Fixture", version: "1.0.0" },
+          paths: {
+            "/customers": {
+              get: {
+                responses: {
+                  "200": {
+                    description: "OK",
+                    content: {
+                      "application/json": {
+                        schema: { allOf: [{ $ref: "#/components/schemas/Customer" }] },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          components: {
+            schemas: {
+              Address: { type: "object", properties: { city: { type: "string" } } },
+              Customer: {
+                type: "object",
+                properties: {
+                  address: { allOf: [{ $ref: "#/components/schemas/Address" }] },
+                  billing: {
+                    allOf: [{ $ref: "#/components/schemas/Address" }],
+                    description: "Billing address",
+                  },
+                  tags: {
+                    type: "array",
+                    items: { allOf: [{ allOf: [{ $ref: "#/components/schemas/Address" }] }] },
+                  },
+                  merged: {
+                    allOf: [
+                      { $ref: "#/components/schemas/Address" },
+                      { type: "object", properties: { zip: { type: "string" } } },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+        }),
+      );
+
+      const properties = finalized.components?.schemas?.Customer?.properties;
+      expect(properties?.address).toEqual({ $ref: "#/components/schemas/Address" });
+      expect(properties?.tags?.items).toEqual({ $ref: "#/components/schemas/Address" });
+      // Siblings next to a $ref are ignored in 3.0, so a wrapper with siblings stays.
+      expect(properties?.billing).toEqual({
+        allOf: [{ $ref: "#/components/schemas/Address" }],
+        description: "Billing address",
+      });
+      expect(properties?.merged?.allOf).toHaveLength(2);
+      expect(
+        finalized.paths?.["/customers"]?.get?.responses?.["200"]?.content?.["application/json"]
+          ?.schema,
+      ).toEqual({ $ref: "#/components/schemas/Customer" });
+    },
+  );
 });
 
 type OpenApiSchemaWithDiscriminator = {
