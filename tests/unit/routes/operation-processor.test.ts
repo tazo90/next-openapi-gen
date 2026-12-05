@@ -932,6 +932,53 @@ describe("OperationProcessor", () => {
     });
   });
 
+  it("applies @responseHeader ranges to every matching response and emits header $refs", () => {
+    const schemaProcessor = {
+      getSchemaContent: vi.fn<MockFn>(() => ({})),
+      createRequestParamsSchema: vi.fn<MockFn>(() => []),
+      createDefaultPathParamsSchema: vi.fn<MockFn>(),
+      detectContentType: vi.fn<MockFn>(),
+      createResponseSchema: vi.fn<MockFn>(() => ({})),
+      ensureSchemaResolved: vi.fn<MockFn>(),
+      getSchemaReferenceName: vi.fn<MockFn>((name: string) => name),
+    };
+    const responseProcessor = {
+      supportsRequestBody: vi.fn<MockFn>(() => false),
+      processResponses: vi.fn<MockFn>(() => ({
+        200: { description: "ok", headers: { "X-Request-Id": { schema: { type: "string" } } } },
+        202: { description: "accepted" },
+        "2XX": { description: "other success" },
+        400: { $ref: "#/components/responses/400" },
+        429: { description: "slow down" },
+        default: { description: "error" },
+      })),
+    };
+    const processor = new OperationProcessor(schemaProcessor, responseProcessor);
+    const result = processor.processOperation("GET", "/reports", {
+      tag: "Reports",
+      responseHeaders: [
+        { status: "2XX", name: "RateLimit", ref: "#/components/headers/RateLimit" },
+        { status: "429", name: "Retry-After", schema: { type: "integer" } },
+      ],
+    });
+
+    const rateLimit = { $ref: "#/components/headers/RateLimit" };
+    expect(result.definition.responses).toEqual({
+      200: {
+        description: "ok",
+        headers: { "X-Request-Id": { schema: { type: "string" } }, RateLimit: rateLimit },
+      },
+      202: { description: "accepted", headers: { RateLimit: rateLimit } },
+      "2XX": { description: "other success", headers: { RateLimit: rateLimit } },
+      400: { $ref: "#/components/responses/400" },
+      429: {
+        description: "slow down",
+        headers: { "Retry-After": { schema: { type: "integer" } } },
+      },
+      default: { description: "error" },
+    });
+  });
+
   it("covers leftover externalDocs, response headers, and response links", () => {
     const schemaProcessor = {
       getSchemaContent: vi.fn<MockFn>(() => ({

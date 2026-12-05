@@ -328,7 +328,7 @@ cache semantics, Overlay, and Arazzo, see the
 | `@requestBody` / `@body`               | Request body schema or type; append `required` to set `requestBody.required`                            |
 | `@response`                            | Response schema, code, and optional description                                                         |
 | `@responseDescription`                 | Response description without redefining the schema                                                      |
-| `@responseHeader`                      | Add a response header to a given status code                                                            |
+| `@responseHeader`                      | Add a response header to a status or range (`2XX`); a `#/components/headers/…` ref reuses one           |
 | `@link`                                | Add an OpenAPI link to a response                                                                       |
 | `@auth` / `@security`                  | Security requirement(s); built-in presets: `bearer`, `basic`, `apikey` — configurable via `authPresets` |
 | `@servers`                             | Operation-level servers                                                                                 |

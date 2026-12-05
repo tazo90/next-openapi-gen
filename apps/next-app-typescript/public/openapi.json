@@ -29,6 +29,22 @@
         "name": "X-Partner-Token"
       }
     },
+    "headers": {
+      "RateLimit": {
+        "description": "Remaining quota for the current window (IETF RateLimit header)",
+        "schema": {
+          "type": "string",
+          "example": "\"default\";r=42;t=30"
+        }
+      },
+      "RateLimit-Policy": {
+        "description": "Quota policy that applies to this request",
+        "schema": {
+          "type": "string",
+          "example": "\"default\";q=100;w=60"
+        }
+      }
+    },
     "schemas": {
       "AdminReport": {
         "type": "object",
@@ -6775,6 +6791,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
               }
             }
           },
@@ -6846,6 +6868,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
               }
             },
             "links": {

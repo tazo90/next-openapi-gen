@@ -331,8 +331,11 @@ export type InferredResponseDefinition = {
 };
 
 export type JSDocResponseHeader = {
+  /** A status code, a range such as `2XX`, or `default`. */
   status: string;
   name: string;
+  /** `#/components/headers/<Name>` to emit the header as a `$ref`. */
+  ref?: string | undefined;
   description?: string | undefined;
   schema?: OpenApiSchemaLike | undefined;
 };
