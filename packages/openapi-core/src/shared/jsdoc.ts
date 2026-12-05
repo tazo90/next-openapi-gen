@@ -767,6 +767,30 @@ export function cleanComment(commentValue: string): string {
   return commentValue.replace(COMMENT_STAR_RE, "").trim();
 }
 
+/**
+ * The prose of the last JSDoc block (`/** ... *\/`) in `comments`: every line before the
+ * first `@tag`. Line comments and plain block comments are implementation notes and are
+ * ignored. Returns `undefined` when there is no such prose.
+ */
+export function extractDescriptionFromComments(
+  comments: ReadonlyArray<{ type: string; value: string }> | null | undefined,
+): string | undefined {
+  const jsdoc = comments?.findLast(
+    (comment) => comment.type === "CommentBlock" && comment.value.startsWith("*"),
+  );
+  if (!jsdoc) return undefined;
+
+  const lines: string[] = [];
+  for (const rawLine of jsdoc.value.split(/\r?\n/)) {
+    const line = rawLine.replace(/^\s*\*+ ?/, "").trimEnd();
+    if (line.trimStart().startsWith("@")) break;
+    lines.push(line);
+  }
+
+  const description = lines.join("\n").trim();
+  return description.length > 0 ? description : undefined;
+}
+
 export function extractInternalFlagFromComments(
   comments: ReadonlyArray<{ type: string; value: string }> | null | undefined,
 ): boolean {

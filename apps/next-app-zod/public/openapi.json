@@ -110,7 +110,8 @@
           "totalUsers",
           "revenue",
           "secretKey"
-        ]
+        ],
+        "description": "Internal admin schema – should NEVER appear in the public OpenAPI spec.\n\nTo keep this route (and its schema) out of the generated spec, restrict\napiDir in openapi-gen.config.ts to the public subdirectory, e.g.:\n\n  \"apiDir\": \"./src/app/api/public\"\n\nWith apiDir set that way, findRouteFiles() only scans the public subtree,\nso AdminStatsSchema is never registered in the output."
       },
       "ApiKeyIdParams": {},
       "ApiKeyIdParamsSchema": {
@@ -228,7 +229,8 @@
           {
             "$ref": "#/components/schemas/ErrorResponseSchema"
           }
-        ]
+        ],
+        "description": "API response that can be either success or error\nUses discriminated union with 'status' as the discriminator"
       },
       "AttachmentIdParams": {},
       "AttachmentIdParamsSchema": {
@@ -456,7 +458,8 @@
         "required": [
           "code",
           "message"
-        ]
+        ],
+        "description": "Canonical error envelope used by every auth endpoint."
       },
       "BankTransferPaymentSchema": {
         "type": "object",
@@ -504,7 +507,8 @@
         },
         "additionalProperties": {
           "type": "string"
-        }
+        },
+        "description": "Base filter object. Demonstrates `.catchall(z.string())` so\nunknown tag filters are accepted as strings."
       },
       "BaseSchema": {
         "type": "object",
@@ -517,7 +521,8 @@
         },
         "required": [
           "id"
-        ]
+        ],
+        "description": "Base schema for testing .extend() functionality"
       },
       "CartItemSchema": {
         "type": "object",
@@ -1241,7 +1246,8 @@
           "email",
           "password"
         ],
-        "additionalProperties": true
+        "additionalProperties": true,
+        "description": "Request body for creating a session. Exercises `.passthrough()`\nso unknown authentication factors are forwarded upstream."
       },
       "CreateSessionSchema": {
         "type": "object",
@@ -1295,7 +1301,8 @@
           "events",
           "secret"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Request body for `POST /api/integrations/subscribe`.\nExercises `.strict()` so unknown fields are rejected."
       },
       "CreateSubscriptionSchema": {
         "type": "object",
@@ -1756,7 +1763,8 @@
           "id",
           "name",
           "email"
-        ]
+        ],
+        "description": "Multiple levels of extension to test deep inheritance"
       },
       "EmailNotificationSchema": {
         "type": "object",
@@ -2130,11 +2138,13 @@
         "required": [
           "id",
           "name"
-        ]
+        ],
+        "description": "Extended schema that adds properties to BaseSchema"
       },
       "IdempotencyKey": {
         "type": "string",
-        "pattern": "^[A-Za-z0-9_-]{21}$"
+        "pattern": "^[A-Za-z0-9_-]{21}$",
+        "description": "Branded idempotency key stored as a nanoid."
       },
       "InvoiceIdParams": {},
       "InvoiceIdParamsSchema": {
@@ -2257,7 +2267,8 @@
           {
             "$ref": "#/components/schemas/UserDataSchema"
           }
-        ]
+        ],
+        "description": "Loading state that can be a string literal or user data\nThis demonstrates a union of literals and complex types"
       },
       "MemberIdParams": {},
       "MemberIdParamsSchema": {
@@ -2366,7 +2377,8 @@
           "errors_per_second",
           "latency_p95_ms",
           "latency_p99_ms"
-        ]
+        ],
+        "description": "Allowed metric identifiers. Referenced as the key enum of a\n`z.record(key, value)` to exercise the two-arg form."
       },
       "MetricPoint": {
         "type": "array",
@@ -2382,7 +2394,8 @@
         ],
         "items": false,
         "minItems": 2,
-        "maxItems": 2
+        "maxItems": 2,
+        "description": "Tuple `[timestamp, value]` — exercises `z.tuple([...])`."
       },
       "MetricQueryBody": {
         "allOf": [
@@ -2422,7 +2435,8 @@
               "metrics"
             ]
           }
-        ]
+        ],
+        "description": "Metric search request body. Exercises `z.intersection` and the\ntwo-argument `z.record(KeyEnum, Value)` form."
       },
       "MetricQueryResponse": {
         "type": "object",
@@ -2465,7 +2479,8 @@
           "series",
           "samples",
           "cardinality"
-        ]
+        ],
+        "description": "Response envelope. `series` uses `z.record(KeyEnum, Value)`\n(two-arg form) and a `z.map`/`z.set` for ancillary data."
       },
       "MetricSummaryPatch": {
         "type": "object",
@@ -2495,7 +2510,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Summary patch body — every nested field is optional, matching a\nPATCH-style update. (Equivalent of the legacy `.deepPartial()`.)"
       },
       "MiniUserBaseSchema": {
         "type": "object",
@@ -2542,7 +2558,8 @@
           "id",
           "email",
           "bio"
-        ]
+        ],
+        "description": "Zod Mini sample: functional extend + check refinements."
       },
       "MixedArraySchema": {
         "type": "array",
@@ -2558,7 +2575,8 @@
               "type": "boolean"
             }
           ]
-        }
+        },
+        "description": "Array containing mixed types"
       },
       "NestedSchema": {
         "type": "object",
@@ -2573,7 +2591,8 @@
         "required": [
           "foo",
           "bar"
-        ]
+        ],
+        "description": "Schema with nested reference to test $ref generation"
       },
       "NotificationIdParams": {},
       "NotificationIdParamsSchema": {
@@ -2689,7 +2708,8 @@
           "email",
           "sms",
           "push"
-        ]
+        ],
+        "description": "Simple literal union (converted to enum in OpenAPI)\nThis is equivalent to: type NotificationType = \"email\" | \"sms\" | \"push\""
       },
       "OptionalMessageAlternativeSchema": {
         "type": [
@@ -2701,7 +2721,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "description": "Optional message that can be null\nThis demonstrates nullable type handling"
       },
       "OrderIdParams": {
         "type": "object",
@@ -3089,7 +3110,8 @@
           "nextCursor",
           "hasMore",
           "limit"
-        ]
+        ],
+        "description": "Pagination metadata for cursor-based pagination responses"
       },
       "PaginationSchema": {
         "type": "object",
@@ -3143,7 +3165,8 @@
           "userId",
           "amountMinor",
           "currency"
-        ]
+        ],
+        "description": "Core payment fields that each concrete event extends."
       },
       "PaymentEvent": {
         "type": "object",
@@ -3165,7 +3188,8 @@
           {
             "$ref": "#/components/schemas/PaymentRefundedEvent"
           }
-        ]
+        ],
+        "description": "Full discriminated union delivered to payment webhooks.\nWhen the tag is missing, callers should fall back to the\n`payment.succeeded` variant — we annotate that explicitly in\nthe route handler via `@discriminator defaultMapping=...`."
       },
       "PaymentFailedEvent": {
         "type": "object",
@@ -3265,7 +3289,8 @@
           "type",
           "failureCode",
           "retriable"
-        ]
+        ],
+        "description": "`payment.failed` webhook body."
       },
       "PaymentIdParams": {},
       "PaymentIdParamsSchema": {
@@ -3353,7 +3378,8 @@
           {
             "$ref": "#/components/schemas/BankTransferPaymentSchema"
           }
-        ]
+        ],
+        "description": "Payment method discriminated union\nDemonstrates how to model payment methods with different required fields"
       },
       "PaymentRefundedEvent": {
         "type": "object",
@@ -3443,7 +3469,8 @@
           "currency",
           "type",
           "refundedAmountMinor"
-        ]
+        ],
+        "description": "`payment.refunded` webhook body."
       },
       "PaymentSchema": {
         "type": "object",
@@ -3567,7 +3594,8 @@
           "currency",
           "type",
           "receiptUrl"
-        ]
+        ],
+        "description": "`payment.succeeded` webhook body. Uses `.merge()` to combine the\nenvelope and the payment core, plus the branded `UserId`."
       },
       "PayPalPaymentSchema": {
         "type": "object",
@@ -3595,7 +3623,8 @@
           "read",
           "write",
           "admin"
-        ]
+        ],
+        "description": "User permission levels using z.enum"
       },
       "ProcessingStatusSchema": {
         "type": "string",
@@ -3604,7 +3633,8 @@
           "processing",
           "completed",
           "failed"
-        ]
+        ],
+        "description": "Processing status for async operations\nLiteral unions are converted to enums in OpenAPI"
       },
       "ProductCategory": {
         "type": "object",
@@ -4303,7 +4333,8 @@
         },
         "required": [
           "session"
-        ]
+        ],
+        "description": "Cookie parameters for the current session.\nDemonstrates `@cookie` parameter resolution."
       },
       "SessionIdParams": {},
       "SessionIdParamsSchema": {
@@ -4393,7 +4424,8 @@
         "required": [
           "X-Api-Key",
           "Authorization"
-        ]
+        ],
+        "description": "Header parameters sent with every authenticated request.\nDemonstrates `@header` parameter resolution and string formats\n(uuid, jwt) supported as top-level constructors in Zod v4."
       },
       "SessionResponse": {
         "type": "object",
@@ -4465,7 +4497,8 @@
           "ipAddress",
           "createdAt",
           "expiresAt"
-        ]
+        ],
+        "description": "Response payload for a freshly minted session. Uses many of the\nnewly supported string formats (ulid / jwt / ipv4 / cidrv4 / e164)\nplus `.readonly()` on auto-generated timestamps."
       },
       "SessionSchema": {
         "type": "object",
@@ -4534,7 +4567,8 @@
           {
             "type": "number"
           }
-        ]
+        ],
+        "description": "Union of different primitive types\nThis demonstrates oneOf in OpenAPI"
       },
       "SubscriptionIdParams": {},
       "SubscriptionIdParamsSchema": {
@@ -5691,7 +5725,8 @@
       },
       "UserId": {
         "type": "string",
-        "format": "uuid"
+        "format": "uuid",
+        "description": "Branded UserId — exercised by `z.brand<\"UserId\">()`."
       },
       "UserIdParams": {
         "type": "object",
@@ -5804,7 +5839,8 @@
           "idempotencyKey",
           "deliveredAt",
           "apiVersion"
-        ]
+        ],
+        "description": "Shared envelope for every webhook event delivered to customer\nendpoints. Exercises `z.readonly()` on server-owned fields and\n`.merge()` in the concrete event bodies below."
       },
       "WebhookIdParams": {},
       "WebhookIdParamsSchema": {
@@ -5923,7 +5959,8 @@
         "required": [
           "since",
           "until"
-        ]
+        ],
+        "description": "Extra windowing filter. Combined with `BaseFilter` via\n`z.intersection` in the request body below."
       },
       "WorkspaceIdParams": {},
       "WorkspaceIdParamsSchema": {
