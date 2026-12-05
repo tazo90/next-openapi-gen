@@ -11,6 +11,11 @@ import { traverse } from "../../shared/babel-traverse.js";
 import { extractInternalFlagFromComments } from "../../shared/jsdoc.js";
 import { logger } from "../../shared/logger.js";
 import { parseTypeScriptFile } from "../../shared/parse-typescript.js";
+import {
+  type SchemaComponentAssignment,
+  SchemaComponentNames,
+  type SchemaDeclarationRef,
+} from "../../shared/schema-component-names.js";
 import { type ResolvedLiteral, SymbolResolver } from "../../shared/symbol-resolver.js";
 import type { ContentType, Diagnostic, OpenApiSchema } from "../../shared/types.js";
 import { isZodBindingName, type ZodLocalNames } from "./compat.js";
@@ -290,16 +295,16 @@ export class ZodSchemaConverter {
   currentContentType: ContentType = "response";
   private readonly fileAccess: ZodConverterFileAccess;
   private readonly runtimeExporter = new ZodRuntimeExporter();
-  private diagnostics: DiagnosticsCollector | undefined;
+  private readonly diagnostics: DiagnosticsCollector | undefined;
   private readonly emittedUnknownDiagnostics = new Set<string>();
-  /** Where each Zod schema name is declared, as `file:line`, to detect reused names. */
-  private readonly schemaDeclarationSites = new Map<string, Set<string>>();
   private readonly performanceProfile: GenerationPerformanceProfile | undefined;
   private readonly runtimeState: SharedZodGenerationRuntime | undefined;
   private hasPreScanned = false;
   private currentSchemaUsedRuntimeExport = false;
   /** Shared symbol resolver — replaces ad-hoc per-call AST traversals. */
   readonly symbolResolver: SymbolResolver;
+  /** One component name per schema declaration, so same-named schemas stay apart. */
+  private readonly componentNames: SchemaComponentNames;
 
   constructor(
     schemaDir: string | string[],
@@ -336,6 +341,138 @@ export class ZodSchemaConverter {
       this.hasPreScanned = runtimeState.preScanned;
     }
     this.symbolResolver = new SymbolResolver(fileAccess, this.fileASTCache);
+    this.componentNames = new SchemaComponentNames(
+      [...(this.apiDir ? [this.apiDir] : []), ...this.schemaDirs],
+      runtimeState?.schemaComponentByDeclaration,
+      runtimeState?.schemaDeclarationByComponent,
+    );
+  }
+
+  /**
+   * The component name for the Zod schema that `name` refers to in `fromFilePath`: the
+   * file's own top-level declaration, or the one it imports (following re-exports). A name
+   * that doesn't resolve to a Zod schema declaration there is returned unchanged and is
+   * looked up globally, by name.
+   */
+  resolveScopedSchemaName(
+    name: string,
+    fromFilePath: string | undefined = this.currentFilePath,
+  ): string {
+    const ownDeclaration = this.componentNames.getDeclaration(name);
+    if (ownDeclaration && ownDeclaration.localName !== name) {
+      // Already a component name handed out for a renamed declaration.
+      return name;
+    }
+    if (!fromFilePath || !/^[A-Za-z_$][\w$]*$/.test(name)) {
+      return name;
+    }
+
+    const declaration = this.findSchemaDeclaration(fromFilePath, name);
+    return declaration
+      ? this.componentNames.claim(declaration.filePath, declaration.localName)
+      : name;
+  }
+
+  private findSchemaDeclaration(
+    fromFilePath: string,
+    name: string,
+    depth = 0,
+  ): { filePath: string; localName: string } | null {
+    if (depth > 8) {
+      return null;
+    }
+    let resolved = this.symbolResolver.resolveDeclaration(fromFilePath, name);
+    // `export { schema as name }` names a local declaration under another name.
+    if (resolved && t.isExportSpecifier(resolved.node) && resolved.node.local.name !== name) {
+      resolved = this.symbolResolver.resolveDeclaration(
+        resolved.filePath,
+        resolved.node.local.name,
+      );
+    }
+    const node = resolved?.node;
+    if (!resolved || !t.isVariableDeclarator(node) || !t.isIdentifier(node.id) || !node.init) {
+      return null;
+    }
+
+    let zodLocalName = this.zodImportAlias.get(resolved.filePath);
+    if (!zodLocalName) {
+      zodLocalName = processImports(resolved.ast).zodLocalName;
+      this.zodImportAlias.set(resolved.filePath, zodLocalName);
+    }
+    const declaration = { filePath: resolved.filePath, localName: node.id.name };
+    if (isZodSchemaNode(node.init, this.drizzleZodImports, zodLocalName)) {
+      return declaration;
+    }
+
+    // `z.iso.date()`, `z.coerce.number()`, or a chain on another schema (`base.nullable()`).
+    let root: t.Node = node.init;
+    while (t.isCallExpression(root) || t.isMemberExpression(root)) {
+      root = t.isCallExpression(root) ? root.callee : root.object;
+    }
+    if (!t.isIdentifier(root) || root === node.init) {
+      return null;
+    }
+    if (root.name === zodLocalName || root.name === "z") {
+      return declaration;
+    }
+    return this.findSchemaDeclaration(resolved.filePath, root.name, depth + 1) ? declaration : null;
+  }
+
+  /** The declaration a component name was handed out for, if any. */
+  getSchemaDeclaration(componentName: string): SchemaDeclarationRef | undefined {
+    return this.componentNames.getDeclaration(componentName);
+  }
+
+  /** Re-applies component names handed out while building cached work. */
+  restoreSchemaComponentNames(assignments: Iterable<SchemaComponentAssignment>): void {
+    this.componentNames.restore(assignments);
+  }
+
+  /** The component a declaration was stored under, if it has been converted. */
+  private getDeclaredSchema(
+    filePath: string,
+    localName: string,
+    allowBaseFallback = false,
+  ): OpenApiSchema | null {
+    const componentName = this.componentNames.get(filePath, localName);
+    return componentName
+      ? this.getStoredSchema(componentName, this.currentContentType, allowBaseFallback)
+      : null;
+  }
+
+  /**
+   * Stores the schema declared as `localName` in `filePath` under that declaration's
+   * component name. A declaration that had to be renamed because another declaration owns
+   * its name, but converts to the same schema, shares the owner's component instead.
+   */
+  private storeDeclaredSchema(filePath: string, localName: string, schema: OpenApiSchema): string {
+    const componentName = this.componentNames.claim(filePath, localName);
+    if (componentName === localName) {
+      return this.storeResolvedSchema(componentName, schema);
+    }
+
+    const ownerSchema = this.zodSchemas[localName];
+    const refersToItself = JSON.stringify(schema).includes(
+      `"#/components/schemas/${componentName}"`,
+    );
+    if (ownerSchema && !refersToItself && areSchemasEquivalent(ownerSchema, schema)) {
+      this.componentNames.mergeIntoPlainName(filePath, localName);
+      return this.storeResolvedSchema(localName, schema);
+    }
+
+    const owner = this.componentNames.getDeclaration(localName);
+    this.diagnostics?.add({
+      code: "duplicate-schema-name",
+      severity: "info",
+      message: `Zod schema "${localName}" in ${filePath} differs from the "${localName}" declared in ${owner?.filePath ?? "another module"}; it is emitted as component "${componentName}".`,
+      filePath,
+      metadata: {
+        name: localName,
+        componentName,
+        ...(owner ? { declaredIn: [owner.filePath, filePath] } : {}),
+      },
+    });
+    return this.storeResolvedSchema(componentName, schema);
   }
 
   /**
@@ -398,6 +535,16 @@ export class ZodSchemaConverter {
     this.processingSchemas.add(schemaName);
 
     try {
+      // A name handed out for a declaration is looked up in that declaration's file only.
+      const declaration = this.componentNames.getDeclaration(schemaName);
+      if (declaration) {
+        this.processFileForZodSchema(declaration.filePath, declaration.localName);
+        const declaredSchema = this.getStoredSchema(schemaName, this.currentContentType, false);
+        if (declaredSchema || declaration.localName !== schemaName) {
+          return declaredSchema ?? this.getStoredSchema(schemaName);
+        }
+      }
+
       // Fast path: reverse-index hit from a previous pass
       const indexedFiles = this.schemaNameToFiles.get(schemaName);
       if (indexedFiles && indexedFiles.size > 0) {
@@ -718,7 +865,7 @@ export class ZodSchemaConverter {
       this.preprocessAllSchemasInFile(filePath, content);
 
       // Return it, if the schema has already been processed during pre-processing
-      if (this.getStoredSchema(schemaName, this.currentContentType, false)) {
+      if (this.getDeclaredSchema(filePath, schemaName)) {
         return;
       }
 
@@ -749,7 +896,7 @@ export class ZodSchemaConverter {
 
       // Look for all exported Zod schemas — short-circuit once we have a stored result.
       const shouldSkip = (path: { stop: () => void }): boolean => {
-        if (this.getStoredSchema(schemaName, this.currentContentType, false)) {
+        if (this.getDeclaredSchema(filePath, schemaName)) {
           path.stop();
           return true;
         }
@@ -772,7 +919,11 @@ export class ZodSchemaConverter {
                   t.isIdentifier(declaration.init.callee) &&
                   this.drizzleZodImports.has(declaration.init.callee.name)
                 ) {
-                  this.storeResolvedSchema(schemaName, this.processZodNode(declaration.init));
+                  this.storeDeclaredSchema(
+                    filePath,
+                    schemaName,
+                    this.processZodNode(declaration.init),
+                  );
                 }
                 // Check if this is a call expression with .extend()
                 else if (
@@ -781,7 +932,11 @@ export class ZodSchemaConverter {
                   t.isIdentifier(declaration.init.callee.property) &&
                   declaration.init.callee.property.name === "extend"
                 ) {
-                  this.storeResolvedSchema(schemaName, this.processZodNode(declaration.init));
+                  this.storeDeclaredSchema(
+                    filePath,
+                    schemaName,
+                    this.processZodNode(declaration.init),
+                  );
                 }
                 // Existing code for z.object({...})
                 else if (
@@ -790,7 +945,11 @@ export class ZodSchemaConverter {
                   t.isIdentifier(declaration.init.callee.object) &&
                   this.isZodLocalName(declaration.init.callee.object.name)
                 ) {
-                  this.storeResolvedSchema(schemaName, this.processZodNode(declaration.init));
+                  this.storeDeclaredSchema(
+                    filePath,
+                    schemaName,
+                    this.processZodNode(declaration.init),
+                  );
                 }
                 // Check if this is a factory function call
                 else if (
@@ -813,7 +972,7 @@ export class ZodSchemaConverter {
                     logger.debug(`[Schema] Found factory function, attempting to expand...`);
                     const schema = this.expandFactoryCall(factoryNode, declaration.init, filePath);
                     if (schema) {
-                      this.storeResolvedSchema(schemaName, schema);
+                      this.storeDeclaredSchema(filePath, schemaName, schema);
                       logger.debug(
                         `[Schema] Successfully expanded factory function '${factoryName}' for schema '${schemaName}'`,
                       );
@@ -845,7 +1004,7 @@ export class ZodSchemaConverter {
             if (overrideId) {
               this.applyMetaIdOverride(schemaName, schema, overrideId, filePath);
             } else {
-              this.storeResolvedSchema(schemaName, schema);
+              this.storeDeclaredSchema(filePath, schemaName, schema);
             }
           }
         },
@@ -915,9 +1074,16 @@ export class ZodSchemaConverter {
                 this.isZodLocalName(declaration.init.callee.object.name)
               ) {
                 const schemaName = declaration.id.name;
-                if (!this.getStoredSchema(schemaName) && !this.processingSchemas.has(schemaName)) {
+                if (
+                  !this.getDeclaredSchema(filePath, schemaName) &&
+                  !this.processingSchemas.has(schemaName)
+                ) {
                   this.processingSchemas.add(schemaName);
-                  this.storeResolvedSchema(schemaName, this.processZodNode(declaration.init));
+                  this.storeDeclaredSchema(
+                    filePath,
+                    schemaName,
+                    this.processZodNode(declaration.init),
+                  );
                   this.processingSchemas.delete(schemaName);
                 }
               } else if (t.isIdentifier(declaration.id) && declaration.init) {
@@ -967,13 +1133,15 @@ export class ZodSchemaConverter {
   }
 
   /**
-   * A `$ref` to the named schema, converting the schema first when needed. A name that
+   * A `$ref` to the schema `name` refers to from the current file, converting it first
+   * when needed. A name that
    * resolves to no schema gets an unconstrained schema and a warning instead, so the
    * document never references a component that is not generated.
    */
-  referenceSchemaByName(schemaName: string): OpenApiSchema {
+  referenceSchemaByName(name: string): OpenApiSchema {
+    const schemaName = this.resolveScopedSchemaName(name);
     if (!this.getStoredSchema(schemaName) && this.convertZodSchemaToOpenApi(schemaName) === null) {
-      this.reportUnresolvedSchemaReference(schemaName);
+      this.reportUnresolvedSchemaReference(name);
       return {};
     }
 
@@ -1136,13 +1304,14 @@ export class ZodSchemaConverter {
       processNode: (currentNode: t.Expression | t.SpreadElement) =>
         this.processZodNode(currentNode),
       processObject: (currentNode: t.CallExpression) => this.processZodObject(currentNode),
-      ensureSchema: (schemaName: string) => {
+      ensureSchema: (name: string) => {
+        const schemaName = this.resolveScopedSchemaName(name);
         if (!this.getStoredSchema(schemaName)) {
           this.convertZodSchemaToOpenApi(schemaName);
         }
       },
-      getReferenceSchema: (schemaName: string) => ({
-        $ref: `#/components/schemas/${this.getSchemaReferenceName(schemaName)}`,
+      getReferenceSchema: (name: string) => ({
+        $ref: `#/components/schemas/${this.getSchemaReferenceName(this.resolveScopedSchemaName(name))}`,
       }),
       resolveEnumValues: (name: string) => this.resolveEnumValues(name),
       resolveLiteralValue: (name: string) => this.resolveLiteralValue(name),
@@ -1190,10 +1359,11 @@ export class ZodSchemaConverter {
       }
       // Case 3: identifier refers to a schema symbol — emit a $ref.
       if (!objectExpression) {
-        this.convertZodSchemaToOpenApi(rawArg.name);
-        if (this.getStoredSchema(rawArg.name)) {
+        const schemaName = this.resolveScopedSchemaName(rawArg.name);
+        this.convertZodSchemaToOpenApi(schemaName);
+        if (this.getStoredSchema(schemaName)) {
           return {
-            $ref: `#/components/schemas/${this.getSchemaReferenceName(rawArg.name)}`,
+            $ref: `#/components/schemas/${this.getSchemaReferenceName(schemaName)}`,
           };
         }
         return { type: "object" };
@@ -1266,7 +1436,7 @@ export class ZodSchemaConverter {
           t.isIdentifier(prop.value.callee.object) &&
           !this.isZodLocalName(prop.value.callee.object.name)
         ) {
-          const schemaName = prop.value.callee.object.name;
+          const schemaName = this.resolveScopedSchemaName(prop.value.callee.object.name);
           // @ts-ignore
           const methodName = prop.value.callee.property.name;
 
@@ -2093,6 +2263,26 @@ export class ZodSchemaConverter {
           }
         },
       });
+
+      // Exported schemas claim their names before module-private ones, which only get a
+      // name once they are converted, so a private helper never takes an exported name.
+      for (const statement of ast.program.body) {
+        if (
+          !t.isExportNamedDeclaration(statement) ||
+          !t.isVariableDeclaration(statement.declaration)
+        ) {
+          continue;
+        }
+        for (const declaration of statement.declaration.declarations) {
+          if (
+            t.isIdentifier(declaration.id) &&
+            declaration.init &&
+            this.isZodSchema(declaration.init)
+          ) {
+            this.componentNames.claim(filePath, declaration.id.name);
+          }
+        }
+      }
     } catch (error) {
       logger.error(`Error indexing Zod schemas in file ${filePath}: ${error}`);
     }
@@ -2144,49 +2334,29 @@ export class ZodSchemaConverter {
 
                   // Check if is Zod schema
                   if (this.isZodSchema(declaration.init)) {
-                    const firstSite = this.recordSchemaDeclaration(
-                      schemaName,
-                      filePath,
-                      declaration,
-                    );
                     const decl = path.node.declaration;
                     const allComments = [
                       ...(path.node.leadingComments ?? []),
                       ...(decl?.leadingComments ?? []),
                       ...(declaration.leadingComments ?? []),
                     ];
+                    const componentName = this.componentNames.claim(filePath, schemaName);
                     if (extractInternalFlagFromComments(allComments)) {
-                      this.internalSchemaNames.add(schemaName);
+                      this.internalSchemaNames.add(componentName);
                     }
-                    if (!this.getStoredSchema(schemaName)) {
+                    if (!this.getDeclaredSchema(filePath, schemaName, true)) {
                       logger.debug(`Pre-processing Zod schema: ${schemaName}`);
-                      this.processingSchemas.add(schemaName);
+                      this.processingSchemas.add(componentName);
                       // Restore context in case a recursive preprocessAllSchemasInFile call
                       // (triggered by processZodNode resolving an import) overwrote these fields.
                       this.currentFilePath = filePath;
                       this.currentAST = ast;
                       this.currentImports = importedModules;
                       const schema = this.processZodNode(declaration.init);
-                      this.processingSchemas.delete(schemaName);
-                      if (schema) {
-                        const overrideId = this.extractMetaIdFromNode(declaration.init);
-                        this.applyMetaIdOverride(schemaName, schema, overrideId, filePath);
-                      } else {
-                        this.indexSchemaName(schemaName, filePath);
-                      }
+                      this.processingSchemas.delete(componentName);
+                      this.storePreprocessedSchema(filePath, schemaName, schema, declaration.init);
                     } else {
                       this.indexSchemaName(schemaName, filePath);
-                      if (firstSite && !this.processingSchemas.has(schemaName)) {
-                        this.currentFilePath = filePath;
-                        this.currentAST = ast;
-                        this.currentImports = importedModules;
-                        this.reportConflictingSchemaDeclaration(
-                          schemaName,
-                          firstSite,
-                          filePath,
-                          declaration,
-                        );
-                      }
                     }
                   }
                 }
@@ -2205,46 +2375,30 @@ export class ZodSchemaConverter {
               if (t.isIdentifier(declaration.id) && declaration.init) {
                 const schemaName = declaration.id.name;
                 if (this.isZodSchema(declaration.init)) {
-                  const firstSite = this.recordSchemaDeclaration(schemaName, filePath, declaration);
                   const allComments = [
                     ...(path.node.leadingComments ?? []),
                     ...(declaration.leadingComments ?? []),
                   ];
+                  const componentName = this.componentNames.claim(filePath, schemaName);
                   if (extractInternalFlagFromComments(allComments)) {
-                    this.internalSchemaNames.add(schemaName);
+                    this.internalSchemaNames.add(componentName);
                   }
                   if (
-                    !this.getStoredSchema(schemaName) &&
-                    !this.processingSchemas.has(schemaName)
+                    !this.getDeclaredSchema(filePath, schemaName, true) &&
+                    !this.processingSchemas.has(componentName)
                   ) {
                     logger.debug(`Pre-processing Zod schema: ${schemaName}`);
-                    this.processingSchemas.add(schemaName);
+                    this.processingSchemas.add(componentName);
                     // Restore context in case a recursive preprocessAllSchemasInFile call
                     // (triggered by processZodNode resolving an import) overwrote these fields.
                     this.currentFilePath = filePath;
                     this.currentAST = ast;
                     this.currentImports = importedModules;
                     const schema = this.processZodNode(declaration.init);
-                    this.processingSchemas.delete(schemaName);
-                    if (schema) {
-                      const overrideId = this.extractMetaIdFromNode(declaration.init);
-                      this.applyMetaIdOverride(schemaName, schema, overrideId, filePath);
-                    } else {
-                      this.indexSchemaName(schemaName, filePath);
-                    }
+                    this.processingSchemas.delete(componentName);
+                    this.storePreprocessedSchema(filePath, schemaName, schema, declaration.init);
                   } else {
                     this.indexSchemaName(schemaName, filePath);
-                    if (firstSite && !this.processingSchemas.has(schemaName)) {
-                      this.currentFilePath = filePath;
-                      this.currentAST = ast;
-                      this.currentImports = importedModules;
-                      this.reportConflictingSchemaDeclaration(
-                        schemaName,
-                        firstSite,
-                        filePath,
-                        declaration,
-                      );
-                    }
                   }
                 }
               }
@@ -2257,74 +2411,19 @@ export class ZodSchemaConverter {
     });
   }
 
-  /**
-   * Records where a Zod schema name is declared. Returns the first declaration's site
-   * when this declaration is a different, later one, so the caller can compare them.
-   */
-  private recordSchemaDeclaration(
-    schemaName: string,
+  private storePreprocessedSchema(
     filePath: string,
-    declaration: t.VariableDeclarator,
-  ): string | undefined {
-    const site = `${filePath}:${declaration.loc?.start.line ?? declaration.start ?? 0}`;
-    let sites = this.schemaDeclarationSites.get(schemaName);
-    if (!sites) {
-      sites = new Set();
-      this.schemaDeclarationSites.set(schemaName, sites);
-    }
-    if (sites.has(site)) {
-      return undefined;
-    }
-
-    const [firstSite] = sites;
-    sites.add(site);
-    return firstSite;
-  }
-
-  /**
-   * Schemas are resolved and emitted by name, so a second Zod schema declared with a name
-   * that is already stored becomes the same component, and references to it get the
-   * stored shape. When the second declaration converts to a different schema, some
-   * routes silently get the wrong shape, so the conflict is reported with both sites.
-   * Declarations that convert to the same schema are harmless and not reported.
-   */
-  private reportConflictingSchemaDeclaration(
     schemaName: string,
-    firstSite: string,
-    filePath: string,
-    declaration: t.VariableDeclarator,
+    schema: OpenApiSchema,
+    init: t.Node,
   ): void {
-    const storedSchema = this.getStoredSchema(schemaName);
-    if (!this.diagnostics || !storedSchema || !declaration.init) {
+    const overrideId = this.extractMetaIdFromNode(init);
+    if (overrideId) {
+      this.applyMetaIdOverride(schemaName, schema, overrideId, filePath);
       return;
     }
-
-    const diagnostics = this.diagnostics;
-    const usedRuntimeExport = this.currentSchemaUsedRuntimeExport;
-    // Converting the declaration only to compare it must not report its own diagnostics.
-    this.diagnostics = undefined;
-    this.processingSchemas.add(schemaName);
-    let schema: OpenApiSchema;
-    try {
-      schema = this.processZodNode(declaration.init);
-    } finally {
-      this.processingSchemas.delete(schemaName);
-      this.diagnostics = diagnostics;
-      this.currentSchemaUsedRuntimeExport = usedRuntimeExport;
-    }
-
-    if (areSchemasEquivalent(storedSchema, schema)) {
-      return;
-    }
-
-    const site = `${filePath}:${declaration.loc?.start.line ?? declaration.start ?? 0}`;
-    diagnostics.add({
-      code: "duplicate-schema-name",
-      severity: "warning",
-      message: `Zod schema "${schemaName}" is declared with different shapes in ${firstSite} and ${site}. Schemas are matched by name, so both become one component and references to either get the same shape. Rename one of them.`,
-      filePath,
-      metadata: { name: schemaName, declarations: [firstSite, site] },
-    });
+    this.indexSchemaName(schemaName, filePath);
+    this.storeDeclaredSchema(filePath, schemaName, schema);
   }
 
   /**
