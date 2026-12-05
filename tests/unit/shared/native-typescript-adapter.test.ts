@@ -41,6 +41,9 @@ const SyntaxKind = {
   BindingElement: 31,
   EnumMember: 32,
   PrivateIdentifier: 33,
+  ExportDeclaration: 34,
+  NamedExports: 35,
+  ExportSpecifier: 36,
   TrueKeyword: 100,
   FalseKeyword: 101,
   NullKeyword: 102,
@@ -99,6 +102,9 @@ type FakeNode = {
   declarations?: FakeNode[];
   body?: FakeNode;
   modifierFlags?: number;
+  exportClause?: FakeNode;
+  moduleSpecifier?: FakeNode;
+  propertyName?: FakeNode;
   parent?: FakeNode;
   forEachChild?: (visitor: (node: FakeNode) => unknown) => unknown;
   getSourceFile?: () => { fileName: string };
@@ -789,6 +795,82 @@ describe("NativeTypeScriptAdapter", () => {
       expect(json?.source).toBe("typescript");
       expect(redirect?.source).toBe("typescript");
       expect(noContent?.source).toBe("typescript");
+    });
+
+    it("follows export specifiers to local handler declarations", () => {
+      const temp = setupTempProject();
+      const routeFile = temp.routeFile;
+
+      const createdReturn = retStmt(
+        callExpr(propAccess(id("Response"), id("json")), [
+          objLit([propAssign(id("ok"), keyword("TrueKeyword"))]),
+          objLit([propAssign(id("status"), numLit("201"))]),
+        ]),
+      );
+      const body = node("Block");
+      withForEachChild(body, [createdReturn]);
+      const handler = node("FunctionDeclaration", { name: id("handler"), body });
+      const localConst = node("VariableStatement", {
+        declarationList: {
+          declarations: [
+            node("VariableDeclaration", { name: id("unused"), initializer: numLit("1") }),
+          ],
+        },
+      });
+      const exportAlias = node("ExportDeclaration", {
+        exportClause: node("NamedExports", {
+          elements: [
+            node("ExportSpecifier", { propertyName: id("handler"), name: id("POST") }),
+            node("ExportSpecifier", { name: id("missing") }),
+          ],
+        }),
+      });
+      const reExport = node("ExportDeclaration", {
+        moduleSpecifier: strLit("./other"),
+        exportClause: node("NamedExports", {
+          elements: [node("ExportSpecifier", { name: id("GET") })],
+        }),
+      });
+      const sourceFile = node("FunctionDeclaration");
+      sourceFile.statements = [handler, localConst, exportAlias, reExport];
+      sourceFile.getSourceFile = () => ({ fileName: routeFile });
+      temp.fake.setSourceFile(routeFile, sourceFile);
+      temp.fake.setChecker({
+        getTypeAtLocation(candidate: unknown): FakeType {
+          const nodeArg = candidate as FakeNode;
+          if (
+            nodeArg?.kind === SyntaxKind.CallExpression &&
+            nodeArg.expression?.name?.text === "json"
+          ) {
+            return makeType({ flags: 0, label: "Response<unknown>" });
+          }
+          if (nodeArg?.kind === SyntaxKind.ObjectLiteralExpression) {
+            return makeType({
+              flags: TypeFlags.StringLike,
+              label: "string",
+              symbolName: undefined,
+            });
+          }
+          return makeType({ flags: 0, label: "object" });
+        },
+        getTypeArguments(): FakeType[] {
+          return [];
+        },
+        typeToString: () => "object",
+      });
+
+      const adapter = createNativeTypeScriptAdapter({
+        packagePath: temp.root,
+        runtime: temp.fake.runtime,
+        version: "7.0.1-rc",
+      });
+
+      const results = adapter.inferResponsesForExports(routeFile, ["POST", "GET", "handler"]);
+      expect(results.get("POST")?.responses.map((response) => response.statusCode)).toEqual([
+        "201",
+      ]);
+      expect(results.has("GET")).toBe(false);
+      expect(results.has("handler")).toBe(false);
     });
 
     it("falls back to inline schemas when Response.json generic resolves to __object", () => {

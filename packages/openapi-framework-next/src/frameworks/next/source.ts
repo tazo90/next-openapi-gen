@@ -12,6 +12,8 @@ import {
 import { AppRouterStrategy } from "../../routes/app-router-strategy.js";
 import { PagesRouterStrategy } from "../../routes/pages-router-strategy.js";
 
+const OPTIONAL_CATCH_ALL_FILE_RE = /\/\[\[\.\.\.[^\]/]+\]\](?:\/route|\/index)?\.tsx?$/;
+
 class NextFrameworkSource implements FrameworkSource {
   private readonly strategy;
 
@@ -65,10 +67,29 @@ class NextFrameworkSource implements FrameworkSource {
     routePath: string = this.strategy.getRoutePath(filePath),
   ): DiscoveredRoute[] {
     const routes: DiscoveredRoute[] = [];
+    // OpenAPI path parameters are always required, so an optional catch-all
+    // (`[[...slug]]`) is documented as two paths: with and without the segment.
+    const basePath = OPTIONAL_CATCH_ALL_FILE_RE.test(filePath.replaceAll("\\", "/"))
+      ? routePath.replace(/\/\{[^}]+\}$/, "") || "/"
+      : undefined;
 
     this.strategy.processFile(
       filePath,
       (method: string, processedFilePath: string, dataTypes: DataTypes) => {
+        if (basePath !== undefined) {
+          // Diagnostics and an explicit @operationId belong to the full path only.
+          const {
+            diagnostics: _diagnostics,
+            operationId: _operationId,
+            ...baseDataTypes
+          } = dataTypes;
+          routes.push({
+            method,
+            filePath: processedFilePath,
+            routePath: basePath,
+            dataTypes: baseDataTypes,
+          });
+        }
         routes.push({
           method,
           filePath: processedFilePath,

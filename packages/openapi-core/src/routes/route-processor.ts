@@ -54,6 +54,8 @@ export class RouteProcessor {
   private statCache: Record<string, fs.Stats> = {};
   private processFileTracker: Record<string, boolean> = {};
   private ignoredRouteDirectories = new Set<string>();
+  /** Routes already warned about missing path param types in the current route file. */
+  private readonly reportedMissingPathParamRoutes = new Set<string>();
 
   constructor(
     config: OpenApiConfig | ResolvedOpenApiConfig,
@@ -175,8 +177,12 @@ export class RouteProcessor {
       pathParams.length > 0 &&
       !resolveAnnotationTypeName(dataTypes.pathParamsType) &&
       !resolveAnnotationTypeName(dataTypes.inferredPathParamsType) &&
-      !this.canAutoWirePathParams(routePath, pathParams)
+      !dataTypes.hasTypedPathParams &&
+      !this.canAutoWirePathParams(routePath, pathParams) &&
+      !this.reportedMissingPathParamRoutes.has(`${filePath}\0${routePath}`)
     ) {
+      // One warning per route file and path, not one per HTTP method.
+      this.reportedMissingPathParamRoutes.add(`${filePath}\0${routePath}`);
       this.diagnostics?.add({
         code: "missing-path-params-type",
         severity: "warning",
@@ -415,6 +421,7 @@ export class RouteProcessor {
     const accumulatedPaths = this.pathDefinitions;
     const accumulatedWebhooks = this.webhookDefinitions;
     const accumulatedTags = this.tagDefinitions;
+    this.reportedMissingPathParamRoutes.clear();
     this.pathDefinitions = {};
     this.webhookDefinitions = {};
     this.tagDefinitions = {};
@@ -507,16 +514,6 @@ export class RouteProcessor {
     _dataTypes: DataTypes,
   ): void {
     const normalizedFilePath = filePath.replaceAll("\\", "/");
-    if (normalizedFilePath.includes("/[[...")) {
-      this.diagnostics?.add({
-        code: "unsupported-route-feature",
-        severity: "info",
-        message: `Route ${routePath} uses an optional catch-all segment ([[...]]). OpenAPI path parameters are always required; verify the emitted parameter semantics match your runtime.`,
-        filePath,
-        routePath,
-      });
-    }
-
     if (/\/@[^/]+/.test(normalizedFilePath)) {
       this.diagnostics?.add({
         code: "unsupported-route-feature",

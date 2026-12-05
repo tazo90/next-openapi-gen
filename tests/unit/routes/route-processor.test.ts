@@ -203,6 +203,7 @@ describe("RouteProcessor", () => {
       adapters.createFrameworkSource,
     );
 
+    // Optional catch-alls are documented as two paths by the Next source, so no hint.
     // @ts-expect-error exercising private diagnostics helper
     routeProcessor.registerRouteFeatureDiagnostics(
       "./src/app/api/[[...slug]]/route.ts",
@@ -219,7 +220,7 @@ describe("RouteProcessor", () => {
     expect(diagnostics.add).toHaveBeenCalledWith(
       expect.objectContaining({ code: "unsupported-route-feature" }),
     );
-    expect(diagnostics.add.mock.calls).toHaveLength(3);
+    expect(diagnostics.add.mock.calls).toHaveLength(2);
     expect(routeProcessor.getTags()).toEqual([]);
   });
 

@@ -471,7 +471,7 @@ describe("AppRouterStrategy", () => {
     expect(inferResponseTypeFromHandler(declaration)).toBe("");
   });
 
-  it("ignores exported declarations that are not HTTP handlers", () => {
+  it("ignores non-method exports and flags destructured method exports", () => {
     strategy = new AppRouterStrategy(baseConfig);
 
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "nxog-app-router-non-handlers-"));
@@ -488,7 +488,19 @@ describe("AppRouterStrategy", () => {
     const addRoute = vi.fn<AddRoute>();
     strategy.processFile(routeFile, addRoute);
 
-    expect(addRoute).not.toHaveBeenCalled();
+    expect(addRoute).toHaveBeenCalledTimes(1);
+    expect(addRoute).toHaveBeenCalledWith(
+      "GET",
+      routeFile,
+      expect.objectContaining({
+        diagnostics: [
+          expect.objectContaining({
+            code: "route-handler-unresolved",
+            metadata: expect.objectContaining({ reason: "destructured" }),
+          }),
+        ],
+      }),
+    );
   });
 
   it("returns an empty response type for unparameterized NextResponse annotations", () => {
@@ -555,5 +567,87 @@ describe("AppRouterStrategy", () => {
     );
     vi.doUnmock("@workspace/openapi-core/routes/typescript-response-inference.js");
     vi.resetModules();
+  });
+
+  it("skips private folders below apiDir and decodes %5F-escaped segments", () => {
+    strategy = new AppRouterStrategy(baseConfig);
+
+    expect(strategy.isInPrivateFolder("./src/app/api/_internal/sync/route.ts")).toBe(true);
+    expect(strategy.isInPrivateFolder("./src/app/api/jobs/_lib/route.ts")).toBe(true);
+    expect(strategy.isInPrivateFolder("./src/app/api/jobs/route.ts")).toBe(false);
+    expect(strategy.isInPrivateFolder("./src/app/api/%5Fnext/route.ts")).toBe(false);
+    expect(strategy.isInPrivateFolder("/elsewhere/_x/route.ts")).toBe(false);
+    expect(strategy.precheckFile("./src/app/api/_internal/sync/route.ts")).toBe(false);
+    expect(strategy.getRoutePath("./src/app/api/%5Fnext/data/route.ts")).toBe("/_next/data");
+    expect(strategy.getRoutePath("./src/app/api/%5fnext/route.ts")).toBe("/_next");
+  });
+
+  it("marks handlers with a typed route context", () => {
+    strategy = new AppRouterStrategy(baseConfig);
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "nxog-app-router-route-context-"));
+    roots.push(root);
+    const routeFile = path.join(root, "route.ts");
+    fs.writeFileSync(
+      routeFile,
+      `
+      /** @response Item */
+      export async function GET(_req: Request, ctx: RouteContext<"/api/items/[id]">) {}
+      /** @response Item */
+      export async function PUT(_req: Request, { params }: { params: Promise<{ id: string }> }) {}
+      /** @response Item */
+      export async function PATCH(_req: Request, ctx: { signal: AbortSignal }) {}
+      /** @response Item */
+      export async function DELETE(_req: Request, ctx) {}
+      /** @response Item */
+      export const POST = async (_req: Request, [first]: string[]) => {};
+      `,
+    );
+
+    const addRoute = vi.fn<AddRoute>();
+    strategy.processFile(routeFile, addRoute);
+
+    const typedByMethod = Object.fromEntries(
+      addRoute.mock.calls.map(([method, , dataTypes]) => [method, dataTypes.hasTypedPathParams]),
+    );
+    expect(typedByMethod).toEqual({
+      GET: true,
+      PUT: true,
+      PATCH: undefined,
+      DELETE: undefined,
+      POST: undefined,
+    });
+  });
+
+  it("runs checker inference for handlers exported through a local alias", () => {
+    strategy = new AppRouterStrategy(baseConfig);
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "nxog-app-router-alias-"));
+    roots.push(root);
+    const routeFile = path.join(root, "route.ts");
+    fs.writeFileSync(
+      routeFile,
+      `
+      const created = async () => {
+        const init = { status: 201 };
+        return Response.json({ id: "1" }, init);
+      };
+      export { created as POST };
+      `,
+    );
+
+    const addRoute = vi.fn<AddRoute>();
+    strategy.processFile(routeFile, addRoute);
+
+    expect(addRoute).toHaveBeenCalledWith(
+      "POST",
+      routeFile,
+      expect.objectContaining({
+        inferredResponses: [
+          expect.objectContaining({
+            source: "typescript",
+            schema: expect.objectContaining({ properties: { id: { type: "string" } } }),
+          }),
+        ],
+      }),
+    );
   });
 });

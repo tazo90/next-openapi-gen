@@ -7,11 +7,15 @@ import {
   measurePerformance,
   type GenerationPerformanceProfile,
 } from "@workspace/openapi-core/core/performance.js";
+import {
+  collectRouteExportBindings,
+  getUnresolvedRouteExportDiagnostic,
+  hasRouteExport,
+} from "@workspace/openapi-core/frameworks/shared/route-exports.js";
 import type { RouterStrategy } from "@workspace/openapi-core/routes/router-strategy.js";
 import { HTTP_METHODS } from "@workspace/openapi-core/routes/router-strategy.js";
 import { inferResponsesForExports } from "@workspace/openapi-core/routes/typescript-response-inference.js";
 import { traverse } from "@workspace/openapi-core/shared/babel-traverse.js";
-import { extractJSDocComments } from "@workspace/openapi-core/shared/jsdoc.js";
 import { parseTypeScriptFile } from "@workspace/openapi-core/shared/parse-typescript.js";
 import type { DataTypes, OpenApiConfig } from "@workspace/openapi-core/shared/types.js";
 
@@ -25,6 +29,10 @@ type CachedFileContent = {
 
 const moduleFileASTCache = new Map<string, t.File>();
 const moduleFileContentCache = new Map<string, CachedFileContent>();
+
+function isHttpMethod(exportName: string): boolean {
+  return HTTP_METHODS.includes(exportName);
+}
 
 export class AppRouterStrategy implements RouterStrategy {
   private config: OpenApiConfig;
@@ -50,14 +58,16 @@ export class AppRouterStrategy implements RouterStrategy {
   }
 
   precheckFile(filePath: string): boolean {
+    if (this.isInPrivateFolder(filePath)) {
+      return false;
+    }
+
     const content = this.readFile(filePath);
     if (this.config.includeOpenApiRoutes && !content.includes("@openapi")) {
       return false;
     }
 
-    return /export\s+(?:async\s+)?function\s+(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b|export\s+const\s+(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b(?:\s*:\s*(?:=>|[^=;])+)?\s*=(?!=|>)/.test(
-      content,
-    );
+    return hasRouteExport(content, HTTP_METHODS);
   }
 
   processFile(
@@ -77,56 +87,32 @@ export class AppRouterStrategy implements RouterStrategy {
     measurePerformance(this.performanceProfile, "analyzeRouteFilesMs", () => {
       traverse(ast, {
         ExportNamedDeclaration: (path: NodePath<t.ExportNamedDeclaration>) => {
-          const declaration = path.node.declaration;
-
-          if (t.isFunctionDeclaration(declaration) && t.isIdentifier(declaration.id)) {
-            if (HTTP_METHODS.includes(declaration.id.name)) {
-              const handlerResult = this.analyzeHandler(
-                extractJSDocComments(path, filePath),
-                declaration,
-              );
-              if (handlerResult.kind === "direct") {
-                directRoutes.push({
-                  method: declaration.id.name,
-                  dataTypes: handlerResult.dataTypes,
-                });
-              } else {
-                checkerCandidates.push({
-                  exportName: declaration.id.name,
-                  method: declaration.id.name,
-                  dataTypes: handlerResult.dataTypes,
-                  inferredQueryParamNames: handlerResult.inferredQueryParamNames,
-                  inferredResponseType: handlerResult.inferredResponseType,
-                });
-              }
-            }
-          }
-
-          if (t.isVariableDeclaration(declaration)) {
-            declaration.declarations.forEach((decl) => {
-              if (t.isVariableDeclarator(decl) && t.isIdentifier(decl.id)) {
-                if (HTTP_METHODS.includes(decl.id.name)) {
-                  const handlerResult = this.analyzeHandler(
-                    extractJSDocComments(path, filePath),
-                    decl,
-                  );
-                  if (handlerResult.kind === "direct") {
-                    directRoutes.push({
-                      method: decl.id.name,
-                      dataTypes: handlerResult.dataTypes,
-                    });
-                  } else {
-                    checkerCandidates.push({
-                      exportName: decl.id.name,
-                      method: decl.id.name,
-                      dataTypes: handlerResult.dataTypes,
-                      inferredQueryParamNames: handlerResult.inferredQueryParamNames,
-                      inferredResponseType: handlerResult.inferredResponseType,
-                    });
-                  }
+          for (const binding of collectRouteExportBindings(path, filePath, isHttpMethod)) {
+            const method = binding.exportName;
+            const unresolvedDiagnostic = getUnresolvedRouteExportDiagnostic(binding);
+            const dataTypes = unresolvedDiagnostic
+              ? {
+                  ...binding.dataTypes,
+                  diagnostics: [...(binding.dataTypes.diagnostics ?? []), unresolvedDiagnostic],
                 }
-              }
-            });
+              : binding.dataTypes;
+            if (!binding.handlerNode) {
+              directRoutes.push({ method, dataTypes });
+              continue;
+            }
+
+            const handlerResult = this.analyzeHandler(dataTypes, binding.handlerNode);
+            if (handlerResult.kind === "direct") {
+              directRoutes.push({ method, dataTypes: handlerResult.dataTypes });
+            } else {
+              checkerCandidates.push({
+                exportName: method,
+                method,
+                dataTypes: handlerResult.dataTypes,
+                inferredQueryParamNames: handlerResult.inferredQueryParamNames,
+                inferredResponseType: handlerResult.inferredResponseType,
+              });
+            }
           }
         },
       });
@@ -186,6 +172,24 @@ export class AppRouterStrategy implements RouterStrategy {
     );
   }
 
+  /**
+   * Next.js opts `_folder` segments (and everything below them) out of routing.
+   * Use `%5Ffolder` for a URL segment that starts with an underscore.
+   */
+  isInPrivateFolder(filePath: string): boolean {
+    const normalizedPath = filePath.replaceAll("\\", "/");
+    const apiDirIndex = normalizedPath.indexOf(this.normalizedApiDir);
+    if (apiDirIndex === -1) {
+      return false;
+    }
+
+    return normalizedPath
+      .substring(apiDirIndex + this.normalizedApiDir.length)
+      .split("/")
+      .slice(0, -1)
+      .some((segment) => segment.startsWith("_"));
+  }
+
   getRoutePath(filePath: string): string {
     const normalizedPath = filePath.replaceAll("\\", "/");
     const apiDirIndex = normalizedPath.indexOf(this.normalizedApiDir);
@@ -222,6 +226,9 @@ export class AppRouterStrategy implements RouterStrategy {
 
     // Convert Next.js dynamic route syntax to OpenAPI parameter syntax
     relativePath = relativePath.replace(/\/\[([^\]]+)\]/g, "/{$1}");
+
+    // `%5F` is the URL-encoded underscore Next.js uses to escape private folders
+    relativePath = relativePath.replace(/%5F/gi, "_");
 
     return relativePath || "/";
   }
