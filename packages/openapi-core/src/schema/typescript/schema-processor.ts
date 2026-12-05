@@ -11,7 +11,10 @@ import { traverse } from "../../shared/babel-traverse.js";
 import { IGNORED_SOURCE_DIRECTORIES } from "../../shared/ignored-directories.js";
 import { logger } from "../../shared/logger.js";
 import { parseTypeScriptFile } from "../../shared/parse-typescript.js";
-import type { SchemaComponentAssignment } from "../../shared/schema-component-names.js";
+import {
+  getModuleQualifier,
+  type SchemaComponentAssignment,
+} from "../../shared/schema-component-names.js";
 import { SymbolResolver } from "../../shared/symbol-resolver.js";
 import type {
   ContentType,
@@ -110,6 +113,16 @@ export class SchemaProcessor {
   private currentFilePath: string = ""; // Track the file being processed
   /** The route file whose JSDoc and handler names are being resolved, if any. */
   private schemaScopeFilePath: string | undefined;
+  /** The file whose type declaration is being resolved, for the type names it references. */
+  private typeResolutionFilePath: string | undefined;
+  /**
+   * Type declarations that share their name with a declaration in another schema file,
+   * keyed by the component name they get (`<name>_<Module>`).
+   */
+  private readonly scopedTypeDeclarations = new Map<
+    string,
+    { filePath: string; localName: string; node: t.Node }
+  >();
 
   constructor(
     schemaDir: string | string[],
@@ -282,12 +295,7 @@ export class SchemaProcessor {
    * declaration there, and type expressions, are returned unchanged.
    */
   private scopeTypeName<T>(typeName: T): T {
-    if (
-      typeof typeName !== "string" ||
-      !this.schemaScopeFilePath ||
-      !this.zodSchemaConverter ||
-      !this.schemaTypes.includes("zod")
-    ) {
+    if (typeof typeName !== "string" || !this.schemaScopeFilePath) {
       return typeName;
     }
 
@@ -301,11 +309,73 @@ export class SchemaProcessor {
       return typeName;
     }
 
-    const scopedName = this.zodSchemaConverter.resolveScopedSchemaName(
-      baseTypeName,
-      this.schemaScopeFilePath,
-    );
+    let scopedName =
+      this.zodSchemaConverter && this.schemaTypes.includes("zod")
+        ? this.zodSchemaConverter.resolveScopedSchemaName(baseTypeName, this.schemaScopeFilePath)
+        : baseTypeName;
+    if (scopedName === baseTypeName) {
+      scopedName = this.resolveScopedTypeName(baseTypeName, this.schemaScopeFilePath);
+    }
     return (scopedName === baseTypeName ? typeName : `${scopedName}${arraySuffix}`) as T;
+  }
+
+  /**
+   * The component name for the TypeScript type that `typeName` refers to in `fromFilePath`
+   * (the file whose declaration is being resolved, or the route file), when several schema
+   * files declare that name. The first indexed declaration keeps the name, which is also
+   * the one a lookup by name finds; another gets `<name>_<Module>`. Names declared once are
+   * returned unchanged.
+   */
+  public resolveScopedTypeName(
+    typeName: string,
+    fromFilePath: string | undefined = this.typeResolutionFilePath ?? this.schemaScopeFilePath,
+  ): string {
+    if (
+      !fromFilePath ||
+      !this.schemaTypes.includes("typescript") ||
+      this.scopedTypeDeclarations.has(typeName)
+    ) {
+      return typeName;
+    }
+
+    this.ensureSchemaIndex();
+    const declaringFiles = [
+      ...new Set((this.schemaDefinitionIndex[typeName] ?? []).map((file) => path.resolve(file))),
+    ];
+    if (declaringFiles.length < 2) {
+      return typeName;
+    }
+
+    const declaration = this.symbolResolver.resolveDeclaration(fromFilePath, typeName);
+    const declarationFile = declaration ? path.resolve(declaration.filePath) : undefined;
+    if (
+      !declaration ||
+      !declarationFile ||
+      declarationFile === declaringFiles[0] ||
+      !declaringFiles.includes(declarationFile)
+    ) {
+      return typeName;
+    }
+
+    const node = declaration.node;
+    let definitionNode: t.Node;
+    if (t.isTSInterfaceDeclaration(node) || t.isTSEnumDeclaration(node)) {
+      definitionNode = node;
+    } else if (t.isTSTypeAliasDeclaration(node)) {
+      definitionNode = node.typeParameters?.params.length ? node : node.typeAnnotation;
+    } else {
+      return typeName;
+    }
+
+    const componentName = `${typeName}_${getModuleQualifier(declarationFile, this.schemaDirs)}`;
+    if (!this.scopedTypeDeclarations.has(componentName)) {
+      this.scopedTypeDeclarations.set(componentName, {
+        filePath: declarationFile,
+        localName: typeName,
+        node: definitionNode,
+      });
+    }
+    return componentName;
   }
 
   public findSchemaDefinition(schemaName: string, contentType: ContentType): OpenAPIDefinition {
@@ -327,6 +397,18 @@ export class SchemaProcessor {
     const cachedDefinition = this.openapiDefinitions[schemaName];
     if (cachedDefinition && this.isConcreteOpenApiDefinition(cachedDefinition)) {
       return cachedDefinition;
+    }
+
+    const scopedTypeDeclaration = this.scopedTypeDeclarations.get(schemaName);
+    if (scopedTypeDeclaration) {
+      this.typeDefinitions[schemaName] = {
+        node: scopedTypeDeclaration.node,
+        filePath: scopedTypeDeclaration.filePath,
+        localName: scopedTypeDeclaration.localName,
+      };
+      const definition = this.resolveType(schemaName);
+      this.openapiDefinitions[schemaName] = definition;
+      return definition;
     }
 
     // Priority 1: Check custom schemas first (highest priority)
@@ -628,6 +710,7 @@ export class SchemaProcessor {
     }
     // Add type to processing types
     this.processingTypes.add(typeName);
+    const previousResolutionFilePath = this.typeResolutionFilePath;
 
     try {
       // If we are using Zod and the given type is not found yet, try using Zod converter first
@@ -682,6 +765,10 @@ export class SchemaProcessor {
         return {};
       }
       const typeNode = typeDefEntry.node || typeDefEntry; // Support both old and new format
+      if (typeDefEntry.filePath) {
+        // Type names inside this declaration refer to what its own file declares or imports.
+        this.typeResolutionFilePath = path.resolve(typeDefEntry.filePath);
+      }
 
       if (
         typeDefEntry.filePath &&
@@ -689,7 +776,7 @@ export class SchemaProcessor {
         this.shouldUseTypeScriptChecker(typeNode)
       ) {
         const checkerSchema = this.resolveTypeWithTypeScriptChecker(
-          typeName,
+          typeDefEntry.localName ?? typeName,
           typeDefEntry.filePath,
         );
         if (
@@ -821,6 +908,7 @@ export class SchemaProcessor {
 
       return this.resolveTSNodeType(typeNode);
     } finally {
+      this.typeResolutionFilePath = previousResolutionFilePath;
       // Remove type from processed set after we finish
       this.processingTypes.delete(typeName);
     }

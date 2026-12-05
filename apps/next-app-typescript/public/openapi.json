@@ -6419,6 +6419,73 @@
           "role"
         ]
       },
+      "User_User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "user"
+            ]
+          },
+          "address": {
+            "type": "object",
+            "properties": {
+              "line1": {
+                "type": "string"
+              },
+              "line2": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "postalCode": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "line1",
+              "city",
+              "postalCode"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "internalNotes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "password",
+          "role",
+          "address",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
       "UserIdParam": {
         "type": "object",
         "properties": {
@@ -6435,25 +6502,50 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string",
-            "description": "User ID"
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
           },
           "name": {
-            "type": "string",
-            "description": "User's full name"
-          },
-          "avatar": {
-            "type": "string",
-            "description": "URL to user's avatar"
+            "type": "string"
           },
           "role": {
             "type": "string",
             "enum": [
               "admin",
-              "member",
-              "guest"
-            ],
-            "description": "User's role in the organization"
+              "user"
+            ]
+          },
+          "address": {
+            "type": "object",
+            "properties": {
+              "line1": {
+                "type": "string"
+              },
+              "line2": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "postalCode": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "line1",
+              "city",
+              "postalCode"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
