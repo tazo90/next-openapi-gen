@@ -6,7 +6,7 @@
 
 Generate OpenAPI `3.0`, `3.1`, and `3.2` from the routes and schemas you already have.
 
-`next-openapi-gen` scans Next.js, TanStack Router, React Router, Remix, SvelteKit, Nuxt, Astro, Hono, and Express route handlers, reads JSDoc metadata, and generates an OpenAPI spec plus an optional docs UI. It is built for real codebases that use Zod, TypeScript, drizzle-zod, or reusable OpenAPI fragments, including mixed-schema migrations.
+`next-openapi-gen` scans Next.js, TanStack Router, React Router, Remix, SvelteKit, Nuxt, Astro, Hono, and Express route handlers, reads JSDoc metadata, and generates an OpenAPI spec plus an optional docs UI. It is built for real codebases that use Zod, Valibot, TypeScript, drizzle-zod, or reusable OpenAPI fragments, including mixed-schema migrations.
 
 [Quick start](#quick-start) • [Config reference](./docs/configuration-reference.md) • [Docs index](./docs/README.md) • [Example apps](#example-apps) • [Validation and coverage](#validation-and-coverage)
 
@@ -170,8 +170,9 @@ Resolution priority is:
 
 1. `schemaFiles`
 2. `standard-schema`
-3. `zod`
-4. `typescript`
+3. `valibot`
+4. `zod`
+5. `typescript`
 
 See [apps/next-app-mixed-schemas](./apps/next-app-mixed-schemas) for a full working example.
 For more adoption patterns, see
@@ -244,6 +245,41 @@ export default defineConfig({
 ```
 
 Write only `paths`, `components`, and `tags`. Top-level fields such as `info` and `servers` from a fragment would override or add to your own. See [docs/workflows-and-integrations.md](./docs/workflows-and-integrations.md#merge-a-spec-from-another-generator) for the merge rules.
+
+### Use Valibot schemas
+
+Set `schemaType: "valibot"` (or include it in an array such as `["valibot", "typescript"]`) to read Valibot schemas from `schemaDir`. Like the Zod path, the generator reads the schema source and never runs it:
+
+```ts
+import * as v from "valibot";
+
+export const ProductSchema = v.object({
+  id: v.pipe(v.string(), v.uuid()),
+  name: v.pipe(v.string(), v.minLength(1), v.maxLength(120), v.description("Display name")),
+  status: v.picklist(["draft", "active", "archived"]),
+  tags: v.optional(v.array(v.string()), []),
+});
+
+export type Product = v.InferOutput<typeof ProductSchema>;
+```
+
+```ts
+/**
+ * Create a product
+ * @response 201:Product
+ * @openapi
+ */
+export async function POST(request: Request) {
+  // The request body is inferred from v.parse / v.safeParse calls on the request.
+  const input = v.parse(ProductSchema, await request.json());
+  return Response.json(input, { status: 201 });
+}
+```
+
+- Exported schemas become `components.schemas` entries; `@body`, `@response`, `@queryParams`, and `@pathParams` accept the schema name or a type declared as `v.InferOutput<typeof Schema>` / `v.InferInput<typeof Schema>`.
+- Supported: primitives, `object` / `looseObject` / `strictObject` / `objectWithRest` (including `...Other.entries` spreads), `array`, `tuple` variants, `record`, `picklist`, `enum`, `literal`, `union`, `variant` (emitted with a `discriminator`), `intersect`, `lazy`, `optional` / `exactOptional` / `nullable` / `nullish` with defaults, `partial` / `required` / `pick` / `omit` / `keyof`, and async variants. Pipe actions map to formats and constraints (`email`, `url`, `uuid`, `isoTimestamp`, `minLength`, `maxValue`, `integer`, `regex`, `description`, `title`, `metadata`, `examples`, and more), matching `@valibot/to-json-schema`.
+- When a pipe transforms its value (`v.pipe(v.string(), v.transform(Number), v.number())`) or a default fills a missing field, request bodies and parameters use the input shape and responses use the output shape, as a separate `<Name>Output` component.
+- Anything that cannot be converted, such as `v.custom()`, an unknown action, or an argument that is not a static value, produces a diagnostic instead of a guessed shape.
 
 ### Add OpenAPI metadata directly in Zod schemas
 
@@ -367,7 +403,7 @@ Version guidance:
 | `apiDir`                              | Route directory to scan                                                                 |
 | `routerType`                          | `"app"` or `"pages"`                                                                    |
 | `schemaDir`                           | Directory or directories to search for schemas/types                                    |
-| `schemaType`                          | `"zod"`, `"typescript"`, `"standard-schema"`, or a list of them                         |
+| `schemaType`                          | `"zod"`, `"valibot"`, `"typescript"`, `"standard-schema"`, or a list of them            |
 | `schemaFiles`                         | YAML/JSON OpenAPI fragments to merge into the generated document                        |
 | `includeOpenApiRoutes`                | Only include handlers tagged with `@openapi`                                            |
 | `ignoreRoutes`                        | Exclude routes with wildcard support                                                    |
@@ -456,7 +492,7 @@ Use the checked-in examples to evaluate the tool in realistic setups:
 - [apps/next-app-zod](./apps/next-app-zod): Zod-first App Router example
 - [apps/next-app-next-config](./apps/next-app-next-config): typed config example targeting OpenAPI `3.1`
 - [apps/next-app-typescript](./apps/next-app-typescript): TypeScript-first example
-- [apps/next-app-mixed-schemas](./apps/next-app-mixed-schemas): mixed schema migration example
+- [apps/next-app-mixed-schemas](./apps/next-app-mixed-schemas): mixed Zod, Valibot, TypeScript, and YAML schema example
 - [apps/next-app-drizzle-zod](./apps/next-app-drizzle-zod): Drizzle + drizzle-zod CRUD example
 - [apps/next-app-sandbox](./apps/next-app-sandbox): edge-case route and exclusion playground
 - [apps/next-app-ts-config](./apps/next-app-ts-config): typed config loading and `clientSdk` golden path
@@ -539,7 +575,7 @@ pnpm exec openapi-gen generate --watch
 | ------------- | ------------------------------------------------------------ | ----------------------- |
 | `--framework` | `next`, `tanstack`, `react-router`                           | `next`                  |
 | `--ui`        | `scalar`, `swagger`, `redoc`, `stoplight`, `rapidoc`, `none` | `scalar`                |
-| `--schema`    | `zod`, `typescript`, `standard-schema`                       | `zod`                   |
+| `--schema`    | `zod`, `valibot`, `typescript`, `standard-schema`            | `zod`                   |
 | `--docs-url`  | any string                                                   | `api-docs`              |
 | `--output`    | any path                                                     | `openapi-gen.config.ts` |
 
