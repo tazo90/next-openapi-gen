@@ -22,7 +22,7 @@ catalog:
   babel-plugin-react-compiler: ^1.0.0
   commander: ^15.0.0
   cross-env: ^10.1.0
-  conventional-changelog-cli: ^5.0.0
+  conventional-changelog: ^8.1.3
   drizzle-kit: ^0.31.10
   drizzle-orm: ^0.45.2
   drizzle-zod: ^0.8.3
@@ -98,10 +98,6 @@ packageExtensions:
   "knip@*":
     dependencies:
       "@types/minimist": "*"
-  # Pin the preset to v8: v9 uses JS function templates that conventional-changelog-writer@8 cannot render.
-  "conventional-changelog-preset-loader@*":
-    dependencies:
-      conventional-changelog-angular: ^8.3.1
 
 allowBuilds:
   "@scarf/scarf": false
