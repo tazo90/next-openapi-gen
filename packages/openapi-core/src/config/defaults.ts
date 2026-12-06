@@ -17,4 +17,4 @@ export const DEFAULT_CACHE = true;
 export const DEFAULT_DEBUG = false;
 export const DEFAULT_DIAGNOSTICS_ENABLED = true;
 export const DEFAULT_DIAGNOSTICS_FAIL_ON: DiagnosticFailOn = "never";
-export const SCHEMA_TYPES = ["zod", "typescript"] as const;
+export const SCHEMA_TYPES = ["zod", "typescript", "standard-schema"] as const;

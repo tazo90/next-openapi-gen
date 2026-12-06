@@ -169,14 +169,46 @@ schemaFiles: ["./schemas/external-api.yaml"],
 Resolution priority is:
 
 1. `schemaFiles`
-2. `zod`
-3. `typescript`
+2. `standard-schema`
+3. `zod`
+4. `typescript`
 
 See [apps/next-app-mixed-schemas](./apps/next-app-mixed-schemas) for a full working example.
 For more adoption patterns, see
 [docs/workflows-and-integrations.md](./docs/workflows-and-integrations.md).
 
 When you target modern OpenAPI output, the Zod path can also split request and response component refs when a supported Zod 4 schema emits different input and output JSON Schema shapes, while the TypeScript path can use selective checker fallback for mapped, conditional, template-literal, and import-based named types.
+
+### Use any Standard Schema library
+
+`schemaType: "standard-schema"` documents schemas from any library that implements [Standard JSON Schema](https://standardschema.dev/json-schema). Instead of reading the source, the generator loads the module that exports a referenced schema and asks the schema for its own JSON Schema:
+
+```ts
+schemaType: ["standard-schema", "typescript"],
+schemaDir: ["./src/schemas", "./src/types"],
+```
+
+```ts
+// src/schemas/product.ts: Zod 4, ArkType, Valibot... the route annotation is the same
+export const ProductSchema = z.object({
+  id: z.uuid(),
+  tags: z.array(z.string()).default([]),
+});
+```
+
+| Library | Minimum version | Notes                                                                                   |
+| ------- | --------------- | --------------------------------------------------------------------------------------- |
+| Zod     | 4.2             | `.meta({ id })` definitions become their own components                                 |
+| ArkType | 2.1.28          |                                                                                         |
+| Valibot | 1.2             | wrap exported schemas with `toStandardJsonSchema()` from `@valibot/to-json-schema` 1.5+ |
+| VineJS  | 4.3.0           |                                                                                         |
+| Sury    | 11.0.0-alpha.10 | call `S.enableStandardJSONSchema()` first                                               |
+
+- Request bodies and parameters use the schema's input (`jsonSchema.input()`), responses its output (`jsonSchema.output()`). When they differ, for example because of a `.default()`, the response refers to a `<Name>Output` component. Only the directions your routes use become components.
+- `$defs` and `definitions` move into `components.schemas`, keeping the library's own names where they do not clash, and references are rewritten to match. Recursive schemas refer to their own component.
+- The generator asks for `draft-2020-12`, falls back to `draft-07`, and converts the result for OpenAPI `3.0` targets.
+- Schema files run at generation time, so keep them free of side effects such as database connections. A file that throws, a schema that only implements Standard Schema validation (such as Zod 3), and an output a library cannot express (such as a Zod `.transform()`) each produce a warning; for the last one the input schema is used instead.
+- Names that no Standard Schema export owns fall through to the next `schemaType`, so it combines with `typescript` or `zod`.
 
 ### Add OpenAPI metadata directly in Zod schemas
 
@@ -300,7 +332,7 @@ Version guidance:
 | `apiDir`                              | Route directory to scan                                                                 |
 | `routerType`                          | `"app"` or `"pages"`                                                                    |
 | `schemaDir`                           | Directory or directories to search for schemas/types                                    |
-| `schemaType`                          | `"zod"`, `"typescript"`, or both                                                        |
+| `schemaType`                          | `"zod"`, `"typescript"`, `"standard-schema"`, or a list of them                         |
 | `schemaFiles`                         | YAML/JSON OpenAPI fragments to merge into the generated document                        |
 | `includeOpenApiRoutes`                | Only include handlers tagged with `@openapi`                                            |
 | `ignoreRoutes`                        | Exclude routes with wildcard support                                                    |
@@ -357,7 +389,7 @@ OpenAPI `3.2`-specific tags such as `@querystring`, `@tagSummary`, `@tagKind`,
 | Frameworks      | Next.js, TanStack Router, React Router, Remix, SvelteKit, Nuxt, Astro, Hono, Express |
 | Next.js routers | App Router and Pages Router                                                          |
 | OpenAPI targets | `3.0`, `3.1`, `3.2`, experimental `3.3-preview`                                      |
-| Schema sources  | `zod`, `typescript`, drizzle-zod output, YAML/JSON fragments                         |
+| Schema sources  | `zod`, `typescript`, Standard JSON Schema, drizzle-zod output, YAML/JSON fragments   |
 | Docs UIs        | Scalar, Swagger, Redoc, Stoplight Elements, RapiDoc                                  |
 
 For Pages Router projects, set `routerType` to `"pages"` and annotate handlers with `@method`. See [apps/next-pages-router](./apps/next-pages-router).
@@ -472,7 +504,7 @@ pnpm exec openapi-gen generate --watch
 | ------------- | ------------------------------------------------------------ | ----------------------- |
 | `--framework` | `next`, `tanstack`, `react-router`                           | `next`                  |
 | `--ui`        | `scalar`, `swagger`, `redoc`, `stoplight`, `rapidoc`, `none` | `scalar`                |
-| `--schema`    | `zod`, `typescript`                                          | `zod`                   |
+| `--schema`    | `zod`, `typescript`, `standard-schema`                       | `zod`                   |
 | `--docs-url`  | any string                                                   | `api-docs`              |
 | `--output`    | any path                                                     | `openapi-gen.config.ts` |
 

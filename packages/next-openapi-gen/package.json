@@ -103,6 +103,7 @@
     "commander": "catalog:",
     "cross-spawn": "catalog:",
     "fs-extra": "catalog:",
+    "jiti": "catalog:",
     "js-yaml": "catalog:",
     "ora": "catalog:",
     "typescript": "catalog:typescript-classic"
