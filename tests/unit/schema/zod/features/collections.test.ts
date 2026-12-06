@@ -55,6 +55,15 @@ describe("Zod features › collections", () => {
     expect((schema as { maxItems?: number }).maxItems).toBeUndefined();
   });
 
+  it("z.tuple([...], rest) keeps the rest element like .rest(schema)", () => {
+    expect(convert("z.tuple([z.string()], z.boolean())", roots)).toEqual({
+      type: "array",
+      prefixItems: [{ type: "string" }],
+      items: { type: "boolean" },
+      minItems: 1,
+    });
+  });
+
   it("z.record(valueSchema) emits type=object with additionalProperties", () => {
     expect(convert("z.record(z.number())", roots)).toEqual({
       type: "object",

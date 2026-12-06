@@ -40,6 +40,33 @@ describe("Zod features › number refinements", () => {
     });
   });
 
+  it("gt/lt emit exclusive bounds and gte/lte inclusive ones", () => {
+    expect(convert("z.number().gt(1).lt(5)", roots)).toEqual({
+      type: "number",
+      exclusiveMinimum: 1,
+      exclusiveMaximum: 5,
+    });
+    expect(convert("z.number().gte(-1).lte(5)", roots)).toEqual({
+      type: "number",
+      minimum: -1,
+      maximum: 5,
+    });
+    expect(convert("z.int().gt(0).gte(3)", roots)).toEqual({ type: "integer", minimum: 3 });
+  });
+
+  it("maps Zod Mini z.gt/z.lt checks to exclusive bounds", () => {
+    expect(convert("z.number().check(z.gt(5), z.lt(9))", roots)).toEqual({
+      type: "number",
+      exclusiveMinimum: 5,
+      exclusiveMaximum: 9,
+    });
+    expect(convert("z.number().check(z.gte(5), z.lte(9))", roots)).toEqual({
+      type: "number",
+      minimum: 5,
+      maximum: 9,
+    });
+  });
+
   it("reconciles overlapping inclusive and exclusive bounds", () => {
     expect(convert("z.number().min(0).positive()", roots)).toMatchObject({
       type: "number",

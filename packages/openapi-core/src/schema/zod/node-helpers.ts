@@ -24,6 +24,8 @@ export type PrimitiveHelperContext = {
   ensureSchema: (schemaName: string) => void;
   getReferenceSchema: (schemaName: string) => OpenApiSchema;
   resolveEnumValues?: (name: string) => (string | number)[] | null;
+  /** Values of `X.options` (another Zod enum) or `Object.keys(X)` / `Object.values(X)`. */
+  resolveEnumExpression?: (node: t.Expression) => (string | number)[] | null;
   /** Resolve an identifier referring to a simple `const x = ...` literal. */
   resolveLiteralValue?: (name: string) => string | number | boolean | null | undefined;
   /** Resolve an identifier referring to a `const x = [..] as const` literal array. */
@@ -74,15 +76,76 @@ function readEnumArrayValues(
   for (const element of array.elements) {
     if (t.isStringLiteral(element) || t.isNumericLiteral(element)) {
       values.push(element.value);
+    } else if (t.isIdentifier(element)) {
+      const value = context.resolveLiteralValue?.(element.name);
+      if (typeof value !== "string" && typeof value !== "number") {
+        return { unresolved: element.name };
+      }
+      values.push(value);
     } else if (t.isSpreadElement(element) && t.isIdentifier(element.argument)) {
       const spread = context.resolveEnumValues?.(element.argument.name);
       if (!spread) return { unresolved: element.argument.name };
       values.push(...spread);
+    } else if (t.isSpreadElement(element)) {
+      const spread = context.resolveEnumExpression?.(element.argument);
+      if (!spread) return { unresolved: undefined };
+      values.push(...spread);
     } else {
-      return { unresolved: element && t.isIdentifier(element) ? element.name : undefined };
+      return { unresolved: undefined };
     }
   }
   return { values };
+}
+
+type LiteralPrimitive = string | number | boolean | null;
+
+/**
+ * Reads a literal value written directly in source, including signed numbers
+ * (`-1` and `+1` parse as a `UnaryExpression` around a `NumericLiteral`).
+ */
+function readLiteralPrimitive(node: t.Node | null | undefined): LiteralPrimitive | undefined {
+  if (t.isStringLiteral(node) || t.isNumericLiteral(node) || t.isBooleanLiteral(node)) {
+    return node.value;
+  }
+  if (t.isNullLiteral(node)) {
+    return null;
+  }
+  if (
+    t.isUnaryExpression(node) &&
+    (node.operator === "-" || node.operator === "+") &&
+    t.isNumericLiteral(node.argument)
+  ) {
+    return node.operator === "-" ? -node.argument.value : node.argument.value;
+  }
+  return undefined;
+}
+
+function literalPrimitiveType(value: LiteralPrimitive): string {
+  if (value === null) return "null";
+  if (typeof value === "number") return Number.isInteger(value) ? "integer" : "number";
+  return typeof value;
+}
+
+/**
+ * Schema for a set of literal values. `type` is set only when every non-null
+ * value shares one type (integers and other numbers together are `number`);
+ * `null` next to that type keeps it, as before. Mixed primitive types get no
+ * `type`, since any single one would reject the other values.
+ */
+function literalValuesSchema(values: LiteralPrimitive[]): OpenApiSchema {
+  const types = new Set(
+    values.filter((value) => value !== null).map((value) => literalPrimitiveType(value)),
+  );
+  if (types.size === 2 && types.has("integer") && types.has("number")) {
+    types.delete("integer");
+  }
+  if (types.size === 0) {
+    return { type: "null", enum: values };
+  }
+  if (types.size === 1) {
+    return { type: [...types][0], enum: values };
+  }
+  return { enum: values };
 }
 
 export function processZodLiteral(
@@ -95,43 +158,17 @@ export function processZodLiteral(
 
   const arg = node.arguments[0];
 
-  if (t.isStringLiteral(arg)) {
-    return { type: "string", enum: [arg.value] };
-  }
-  if (t.isNumericLiteral(arg)) {
-    return { type: Number.isInteger(arg.value) ? "integer" : "number", enum: [arg.value] };
-  }
-  if (t.isBooleanLiteral(arg)) {
-    return { type: "boolean", enum: [arg.value] };
-  }
-  if (t.isNullLiteral(arg)) {
-    return { type: "null", enum: [null] };
+  const value = readLiteralPrimitive(arg);
+  if (value !== undefined) {
+    return literalValuesSchema([value]);
   }
   if (t.isArrayExpression(arg)) {
     const enumValues = arg.elements.flatMap((element) => {
-      if (
-        t.isStringLiteral(element) ||
-        t.isNumericLiteral(element) ||
-        t.isBooleanLiteral(element)
-      ) {
-        return [element.value];
-      }
-      if (t.isNullLiteral(element)) {
-        return [null];
-      }
-      return [];
+      const elementValue = readLiteralPrimitive(element);
+      return elementValue === undefined ? [] : [elementValue];
     });
     if (enumValues.length > 0) {
-      const nonNullValues = enumValues.filter((value) => value !== null);
-      const firstValue = nonNullValues[0];
-      const type = firstValue === undefined ? "null" : typeof firstValue;
-      return {
-        type:
-          type === "number" && enumValues.every((value) => Number.isInteger(value))
-            ? "integer"
-            : type,
-        enum: enumValues,
-      };
+      return literalValuesSchema(enumValues);
     }
   }
   // Unwrap `as const` / `satisfies` wrappers
@@ -318,6 +355,17 @@ export function processZodTuple(
   const tupleItems = arrayExpr.elements
     .filter(isProcessableZodNode)
     .map((element) => processNode(element));
+
+  // `z.tuple([a, b], rest)` — same open-ended shape as `z.tuple([a, b]).rest(rest)`.
+  const restArgument = node.arguments[1];
+  if (isProcessableZodNode(restArgument)) {
+    return {
+      type: "array",
+      prefixItems: tupleItems,
+      items: processNode(restArgument),
+      ...(tupleItems.length > 0 ? { minItems: tupleItems.length } : {}),
+    };
+  }
 
   return {
     type: "array",
@@ -823,8 +871,24 @@ export function processZodPrimitiveNode(
       break;
     }
     case "nativeEnum":
-    case "enum":
-      if (node.arguments.length > 0 && t.isArrayExpression(node.arguments[0])) {
+    case "enum": {
+      let enumArgument = node.arguments[0];
+      while (t.isTSAsExpression(enumArgument) || t.isTSSatisfiesExpression(enumArgument)) {
+        enumArgument = enumArgument.expression;
+      }
+      const expressionValues =
+        t.isMemberExpression(enumArgument) || t.isCallExpression(enumArgument)
+          ? context.resolveEnumExpression?.(enumArgument)
+          : undefined;
+      if (expressionValues && expressionValues.length > 0) {
+        schema = {
+          type: typeof expressionValues[0] === "number" ? "number" : "string",
+          enum: expressionValues,
+        };
+      } else if (t.isMemberExpression(enumArgument) || t.isCallExpression(enumArgument)) {
+        addUnresolvedEnumDiagnostic(context, zodType, undefined);
+        schema = { type: "string" };
+      } else if (node.arguments.length > 0 && t.isArrayExpression(node.arguments[0])) {
         const read = readEnumArrayValues(node.arguments[0], context);
         if ("values" in read && read.values.length > 0) {
           schema = {
@@ -872,6 +936,7 @@ export function processZodPrimitiveNode(
         schema = { type: "string" };
       }
       break;
+    }
     case "partialRecord":
     case "record": {
       // Zod 4: `z.record(keyType, valueType)` — keep propertyNames + additionalProperties.

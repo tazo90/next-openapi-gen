@@ -87,8 +87,22 @@ export function applyZodChainMethod(
     case "deprecated":
       schema.deprecated = true;
       break;
+    case "gt":
+    case "lt": {
+      // Exclusive bounds use the numeric 3.1 form; the 3.0 processor rewrites them
+      // to `minimum` + `exclusiveMinimum: true`.
+      const bound = reportUnresolved(converter, methodName, node, () =>
+        converter.resolveNumericArg(node.arguments[0]),
+      );
+      if (bound !== undefined && (schema.type === "number" || schema.type === "integer")) {
+        if (methodName === "gt") schema.exclusiveMinimum = bound;
+        else schema.exclusiveMaximum = bound;
+      }
+      break;
+    }
+    case "gte":
     case "min": {
-      const minVal = reportUnresolved(converter, "min", node, () =>
+      const minVal = reportUnresolved(converter, methodName, node, () =>
         converter.resolveNumericArg(node.arguments[0]),
       );
       if (minVal !== undefined) {
@@ -102,8 +116,9 @@ export function applyZodChainMethod(
       }
       break;
     }
+    case "lte":
     case "max": {
-      const maxVal = reportUnresolved(converter, "max", node, () =>
+      const maxVal = reportUnresolved(converter, methodName, node, () =>
         converter.resolveNumericArg(node.arguments[0]),
       );
       if (maxVal !== undefined) {
@@ -324,6 +339,10 @@ export function applyZodChainMethod(
           // could contradict the schema's own `required`.
           const value = converter.extractStaticJsonValue(defaultArg);
           if (value !== undefined) schema.default = value as OpenApiSchema["default"];
+        } else {
+          // `-1`, `60 * 60`, `` `${PREFIX}-x` ``, `ITEMS.length`.
+          const value = converter.extractStaticJsonValue(defaultArg);
+          if (value !== undefined) schema.default = value as OpenApiSchema["default"];
         }
       }
       break;
@@ -485,6 +504,19 @@ export function applyZodChainMethod(
         schema.required = Object.keys(schema.properties);
       }
       break;
+    case "exclude":
+    case "extract": {
+      const values = reportUnresolved(converter, methodName, node, () =>
+        converter.resolveStringArrayArg(node.arguments[0]),
+      );
+      if (values && Array.isArray(schema.enum)) {
+        const listed = new Set<unknown>(values);
+        schema.enum = schema.enum.filter((value) =>
+          methodName === "extract" ? listed.has(value) : !listed.has(value),
+        );
+      }
+      break;
+    }
     case "keyof":
       if (schema.type === "object" && schema.properties) {
         schema = {
