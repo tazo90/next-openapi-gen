@@ -137,7 +137,7 @@
   "engines": {
     "node": ">=24.0.0"
   },
-  "packageManager": "pnpm@11.9.0",
+  "packageManager": "pnpm@12.27.0",
   "np": {
     "packageManager": "pnpm",
     "anyBranch": false,
