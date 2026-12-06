@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { afterAll, bench, describe } from "vitest";
+import { afterAll, describe } from "vitest";
 
 import {
   cleanupBenchProjects,
@@ -12,6 +12,7 @@ import {
   getBenchmarkScenarios,
   type BenchProject,
 } from "../generator/benchmark-matrix.js";
+import { defineBench } from "../helpers/define-bench.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const cliPath = path.join(repoRoot, "packages", "next-openapi-gen", "bin", "cli.mjs");
@@ -95,7 +96,7 @@ describe.skipIf(!fs.existsSync(builtCliPath))("openapi-gen CLI subprocess benchm
     }
   });
 
-  bench(
+  defineBench(
     "generate — default config discovery",
     () => {
       runCli(["generate"], getProject(getProjects(), "next-app-core-3.2").project.root);
@@ -103,7 +104,7 @@ describe.skipIf(!fs.existsSync(builtCliPath))("openapi-gen CLI subprocess benchm
     subprocessBenchOptions,
   );
 
-  bench(
+  defineBench(
     "generate — explicit modern JSON config",
     () => {
       runCli(
@@ -114,7 +115,7 @@ describe.skipIf(!fs.existsSync(builtCliPath))("openapi-gen CLI subprocess benchm
     subprocessBenchOptions,
   );
 
-  bench(
+  defineBench(
     "generate — legacy template alias",
     () => {
       runCli(
@@ -125,7 +126,7 @@ describe.skipIf(!fs.existsSync(builtCliPath))("openapi-gen CLI subprocess benchm
     subprocessBenchOptions,
   );
 
-  bench(
+  defineBench(
     "generate — fail-on warning",
     () => {
       runCli(
@@ -136,7 +137,7 @@ describe.skipIf(!fs.existsSync(builtCliPath))("openapi-gen CLI subprocess benchm
     subprocessBenchOptions,
   );
 
-  bench(
+  defineBench(
     "generate — unchanged disk cache hit",
     () => {
       const root = getProject(getProjects(), "next-app-core-3.2").project.root;
@@ -146,7 +147,7 @@ describe.skipIf(!fs.existsSync(builtCliPath))("openapi-gen CLI subprocess benchm
     subprocessBenchOptions,
   );
 
-  bench(
+  defineBench(
     "init — next scalar zod",
     () => {
       withTempInitProject((cwd, env) => {
@@ -156,7 +157,7 @@ describe.skipIf(!fs.existsSync(builtCliPath))("openapi-gen CLI subprocess benchm
     subprocessBenchOptions,
   );
 
-  bench(
+  defineBench(
     "init — react-router no UI typescript",
     () => {
       withTempInitProject((cwd, env) => {

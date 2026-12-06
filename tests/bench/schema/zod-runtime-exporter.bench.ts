@@ -1,8 +1,10 @@
 import type * as t from "@babel/types";
-import { bench, describe } from "vitest";
+import { describe } from "vitest";
 
 import { ZodRuntimeExporter } from "@workspace/openapi-core/schema/zod/runtime-exporter.js";
 import { parseTypeScriptFile } from "@workspace/openapi-core/shared/utils.js";
+
+import { defineBench } from "../helpers/define-bench.js";
 
 /**
  * Micro-benchmarks for the runtime-based Zod → JSON Schema exporter.
@@ -48,17 +50,17 @@ describe("ZodRuntimeExporter micro-benches", () => {
   const unionNode = parseInitializer(unionSource);
   const nestedNode = parseInitializer(nestedSource);
 
-  bench("exportSchema — flat z.object (6 fields)", () => {
+  defineBench("exportSchema — flat z.object (6 fields)", () => {
     const exporter = new ZodRuntimeExporter();
     exporter.exportSchema(objectNode, { contentType: "response" });
   });
 
-  bench("exportSchema — z.union with 2 discriminated variants", () => {
+  defineBench("exportSchema — z.union with 2 discriminated variants", () => {
     const exporter = new ZodRuntimeExporter();
     exporter.exportSchema(unionNode, { contentType: "response" });
   });
 
-  bench("exportSchema — nested object with array + record", () => {
+  defineBench("exportSchema — nested object with array + record", () => {
     const exporter = new ZodRuntimeExporter();
     exporter.exportSchema(nestedNode, { contentType: "response" });
   });

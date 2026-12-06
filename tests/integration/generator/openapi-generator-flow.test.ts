@@ -6,7 +6,7 @@ const appRouterCoreFixture = getProjectFixturePath("next", "app-router", "core-f
 const pagesRouterCoreFixture = getProjectFixturePath("next", "pages-router", "core-flow");
 const mixedSchemasFixture = getProjectFixturePath("next", "app-router", "mixed-schemas");
 
-describe.sequential("OpenApiGenerator integration flow", () => {
+describe("OpenApiGenerator integration flow", () => {
   it.each(["3.0", "3.1", "3.2"] as const)(
     "finalizes OpenAPI version %s from fixture templates",
     (openapiVersion) => {

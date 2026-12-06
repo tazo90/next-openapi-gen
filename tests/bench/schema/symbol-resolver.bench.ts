@@ -1,7 +1,9 @@
-import { bench, describe } from "vitest";
+import { describe } from "vitest";
 
 import { SymbolResolver } from "@workspace/openapi-core/shared/symbol-resolver.js";
 import { parseTypeScriptFile } from "@workspace/openapi-core/shared/utils.js";
+
+import { defineBench } from "../helpers/define-bench.js";
 
 /**
  * Micro-benchmarks for the SymbolResolver. Uses an in-memory `FileAccess`
@@ -53,31 +55,31 @@ describe("SymbolResolver micro-benches", () => {
     "/virtual/other.ts": otherFile,
   };
 
-  bench("resolveEnumValues — enum declaration", () => {
+  defineBench("resolveEnumValues — enum declaration", () => {
     const resolver = new SymbolResolver(createFileAccess(files));
     primeResolver(resolver, files);
     resolver.resolveEnumValues("/virtual/values.ts", "Role");
   });
 
-  bench("resolveEnumValues — as-const array", () => {
+  defineBench("resolveEnumValues — as-const array", () => {
     const resolver = new SymbolResolver(createFileAccess(files));
     primeResolver(resolver, files);
     resolver.resolveEnumValues("/virtual/values.ts", "Statuses");
   });
 
-  bench("resolveMaskKeys — as-const mask object", () => {
+  defineBench("resolveMaskKeys — as-const mask object", () => {
     const resolver = new SymbolResolver(createFileAccess(files));
     primeResolver(resolver, files);
     resolver.resolveMaskKeys("/virtual/values.ts", "Shape");
   });
 
-  bench("resolveLiteral — const literal", () => {
+  defineBench("resolveLiteral — const literal", () => {
     const resolver = new SymbolResolver(createFileAccess(files));
     primeResolver(resolver, files);
     resolver.resolveLiteral("/virtual/values.ts", "Constant");
   });
 
-  bench("getIndex — second call (cached)", () => {
+  defineBench("getIndex — second call (cached)", () => {
     const resolver = new SymbolResolver(createFileAccess(files));
     primeResolver(resolver, files);
     resolver.getIndex("/virtual/values.ts");

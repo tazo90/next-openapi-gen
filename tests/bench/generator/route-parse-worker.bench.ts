@@ -5,8 +5,9 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
 import { parse } from "@babel/parser";
-import { afterAll, beforeAll, bench, describe } from "vitest";
+import { afterAll, beforeAll, describe } from "vitest";
 
+import { defineBench } from "../helpers/define-bench.js";
 import {
   cleanupBenchProjects,
   createBenchProjects,
@@ -64,6 +65,7 @@ async function parseWithWorkers(sources: RouteSource[]): Promise<void> {
   await Promise.all(
     Array.from({ length: workerCount }, () => {
       const worker = new Worker(workerPath);
+      let terminating = false;
       return new Promise<void>((resolve, reject) => {
         worker.on("message", (message: { ok: boolean; error?: string }) => {
           if (!message.ok) {
@@ -75,7 +77,8 @@ async function parseWithWorkers(sources: RouteSource[]): Promise<void> {
         });
         worker.on("error", reject);
         worker.on("exit", (code) => {
-          if (code !== 0) {
+          // terminate() always exits with code 1; only an unrequested exit is a failure.
+          if (code !== 0 && !terminating) {
             reject(new Error(`Route parse worker exited with ${code}.`));
           }
         });
@@ -83,6 +86,7 @@ async function parseWithWorkers(sources: RouteSource[]): Promise<void> {
         function sendNext(): void {
           const source = sources[nextIndex++];
           if (!source) {
+            terminating = true;
             void worker.terminate().then(() => resolve(), reject);
             return;
           }
@@ -113,11 +117,11 @@ describe("route parse worker prototype", () => {
     cleanupBenchProjects(projects.values());
   });
 
-  bench("sequential Babel parse", () => {
+  defineBench("sequential Babel parse", () => {
     parseSequentially(sources);
   });
 
-  bench("worker pool Babel parse", async () => {
+  defineBench("worker pool Babel parse", async () => {
     await parseWithWorkers(sources);
   });
 });

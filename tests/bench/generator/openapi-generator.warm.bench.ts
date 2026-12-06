@@ -1,5 +1,6 @@
-import { afterAll, beforeAll, bench, describe } from "vitest";
+import { afterAll, beforeAll, describe } from "vitest";
 
+import { defineBench } from "../helpers/define-bench.js";
 import {
   cleanupBenchProjects,
   createBenchProjects,
@@ -22,7 +23,7 @@ describe("OpenApiGenerator warm benchmarks", () => {
   });
 
   scenarios.forEach((scenario) => {
-    bench(getScenarioBenchmarkName(scenario), () => {
+    defineBench(getScenarioBenchmarkName(scenario), () => {
       runWarmGeneration(projects.get(scenario.id)!);
     });
   });

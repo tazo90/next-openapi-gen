@@ -4,7 +4,7 @@ import { generateFixtureSpec, getProjectFixturePath } from "../../helpers/test-p
 
 const appRouterCoreFixture = getProjectFixturePath("next", "app-router", "core-flow");
 
-describe.sequential("stable OpenAPI output order", () => {
+describe("stable OpenAPI output order", () => {
   it("produces byte-identical JSON across repeated generations of the same fixture", () => {
     const firstRun = generateFixtureSpec({ fixturePath: appRouterCoreFixture });
     const secondRun = generateFixtureSpec({ fixturePath: appRouterCoreFixture });

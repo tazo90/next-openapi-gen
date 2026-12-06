@@ -1,8 +1,10 @@
 import type * as t from "@babel/types";
-import { bench, describe } from "vitest";
+import { describe } from "vitest";
 
 import { ZodSchemaConverter } from "@workspace/openapi-core/schema/zod/zod-converter.js";
 import { parseTypeScriptFile } from "@workspace/openapi-core/shared/utils.js";
+
+import { defineBench } from "../helpers/define-bench.js";
 
 const emptyFileAccess = {
   existsSync: () => false,
@@ -56,19 +58,19 @@ describe("zod-converter micro-benches", () => {
   const unionNode = parseInitializer(unionSource);
   const recordNode = parseInitializer(recordSource);
 
-  bench("primitive chain (z.string().email()...)", () => {
+  defineBench("primitive chain (z.string().email()...)", () => {
     makeConverter().processZodNode(primitiveNode);
   });
 
-  bench("z.object with mixed primitives + nested object", () => {
+  defineBench("z.object with mixed primitives + nested object", () => {
     makeConverter().processZodNode(objectNode);
   });
 
-  bench("z.union over 3 discriminated object variants", () => {
+  defineBench("z.union over 3 discriminated object variants", () => {
     makeConverter().processZodNode(unionNode);
   });
 
-  bench("z.record(string, object)", () => {
+  defineBench("z.record(string, object)", () => {
     makeConverter().processZodNode(recordNode);
   });
 });

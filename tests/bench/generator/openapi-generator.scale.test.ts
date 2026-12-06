@@ -75,7 +75,7 @@ function summarizeProfiles(
   };
 }
 
-describe.sequential("OpenApiGenerator scale profiling", () => {
+describe("OpenApiGenerator scale profiling", () => {
   const scenarios = getBenchmarkScenarios("scale");
   let projects: Map<string, BenchProject>;
 
