@@ -33,6 +33,7 @@
     "@babel/types": "catalog:",
     "cross-spawn": "catalog:",
     "fs-extra": "catalog:",
+    "jiti": "catalog:",
     "js-yaml": "catalog:",
     "typescript": "catalog:typescript-classic",
     "zod": "catalog:"

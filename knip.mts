@@ -188,6 +188,7 @@ const config = {
         "commander",
         "cross-spawn",
         "fs-extra",
+        "jiti",
         "js-yaml",
         "ora",
       ],
