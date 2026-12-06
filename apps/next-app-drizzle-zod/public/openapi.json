@@ -33,7 +33,7 @@
               "description": "Page number"
             },
             "description": "Page number",
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -45,7 +45,7 @@
               "description": "Items per page"
             },
             "description": "Items per page",
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -71,7 +71,7 @@
               "description": "Sort mode"
             },
             "description": "Sort mode",
-            "example": "example"
+            "example": "name"
           }
         ],
         "responses": {
@@ -299,7 +299,7 @@
               "description": "Page number"
             },
             "description": "Page number",
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -311,7 +311,7 @@
               "description": "Items per page"
             },
             "description": "Items per page",
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -326,7 +326,7 @@
               "description": "Filter by publication status"
             },
             "description": "Filter by publication status",
-            "example": "example"
+            "example": "true"
           },
           {
             "in": "query",
