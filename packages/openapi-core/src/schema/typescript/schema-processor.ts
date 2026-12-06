@@ -27,6 +27,7 @@ import type { TypeScriptRuntime } from "../../shared/typescript-runtime.js";
 import { processCustomSchemaFiles } from "../core/custom-schema-file-processor.js";
 import { CustomSchemaProcessor } from "../core/custom-schema-processor.js";
 import { mergeSchemaDefinitionLayers } from "../core/schema-definition-processor.js";
+import { StandardSchemaProcessor } from "../standard-schema/standard-schema-processor.js";
 import { ZodSchemaConverter } from "../zod/zod-converter.js";
 import { ZodSchemaProcessor } from "../zod/zod-schema-processor.js";
 import {
@@ -94,6 +95,7 @@ export class SchemaProcessor {
 
   private zodSchemaConverter: ZodSchemaConverter | null = null;
   private zodSchemaProcessor: ZodSchemaProcessor | null = null;
+  private standardSchemaProcessor: StandardSchemaProcessor | null = null;
   private schemaTypes: SchemaType[];
   private isResolvingPickOmitBase: boolean = false;
   private schemaIdAliases: Record<string, string> = {};
@@ -147,6 +149,10 @@ export class SchemaProcessor {
       schemaFiles && schemaFiles.length > 0 ? processCustomSchemaFiles(schemaFiles) : {},
     );
 
+    if (this.schemaTypes.includes("standard-schema")) {
+      this.standardSchemaProcessor = new StandardSchemaProcessor(this.schemaDirs, diagnostics);
+    }
+
     // Initialize Zod converter if Zod is enabled
     if (this.schemaTypes.includes("zod")) {
       this.zodSchemaConverter = new ZodSchemaConverter(
@@ -191,6 +197,7 @@ export class SchemaProcessor {
     return mergeSchemaDefinitionLayers([
       filteredSchemas,
       this.zodSchemaProcessor?.getDefinedSchemas(),
+      this.standardSchemaProcessor?.getDefinedSchemas(),
       this.customSchemaProcessor.getDefinedSchemas(),
     ]);
   }
@@ -226,6 +233,9 @@ export class SchemaProcessor {
         []) {
         files.add(path.resolve(filePath));
       }
+    }
+    for (const filePath of this.standardSchemaProcessor?.getDependencyFiles(schemaNames) ?? []) {
+      files.add(path.resolve(filePath));
     }
     return [...files].toSorted((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
   }
@@ -265,7 +275,19 @@ export class SchemaProcessor {
       return customSchema;
     }
 
-    // Priority 2: Try Zod schemas if enabled
+    // Priority 2: Standard JSON Schema exports, converted by the schema library itself
+    if (this.standardSchemaProcessor) {
+      const standardSchema = this.standardSchemaProcessor.resolveSchema(schemaName, contentType);
+      if (standardSchema) {
+        logger.debug(`Found Standard Schema export: ${schemaName}`);
+        // The direction this content type uses, and the `$defs` it refers to,
+        // become components.
+        Object.assign(this.openapiDefinitions, this.standardSchemaProcessor.getDefinedSchemas());
+        return standardSchema;
+      }
+    }
+
+    // Priority 3: Try Zod schemas if enabled
     if (this.schemaTypes.includes("zod") && this.zodSchemaProcessor && this.zodSchemaConverter) {
       logger.debug(`Looking for Zod schema: ${schemaName}`);
 
@@ -1343,6 +1365,14 @@ export class SchemaProcessor {
     }
 
     this.ensureSchemaResolved(baseTypeName, contentType);
+
+    const standardReferenceName = this.standardSchemaProcessor?.getReferenceName(
+      baseTypeName,
+      contentType,
+    );
+    if (standardReferenceName) {
+      return standardReferenceName;
+    }
 
     if (this.schemaTypes.includes("zod") && this.zodSchemaConverter) {
       return this.zodSchemaConverter.getSchemaReferenceName(baseTypeName, contentType);
