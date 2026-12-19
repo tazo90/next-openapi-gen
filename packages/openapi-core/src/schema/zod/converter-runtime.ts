@@ -194,10 +194,76 @@ export function substituteParameters(node: t.Node, paramMap: Map<string, t.Node>
       );
     }
 
+    // A callback such as `z.lazy(() => schema)` uses the factory's parameters too,
+    // unless its own parameters shadow them.
+    if (t.isArrowFunctionExpression(currentNode) && !t.isBlockStatement(currentNode.body)) {
+      const shadowed = currentNode.params.flatMap((param) =>
+        t.isIdentifier(param) && paramMap.has(param.name) ? [param.name] : [],
+      );
+      const body =
+        shadowed.length > 0
+          ? substituteParameters(
+              currentNode.body,
+              new Map([...paramMap].filter(([name]) => !shadowed.includes(name))),
+            )
+          : substitute(currentNode.body);
+      return t.arrowFunctionExpression(currentNode.params, body as t.Expression, currentNode.async);
+    }
+
+    if (
+      t.isTSAsExpression(currentNode) ||
+      t.isTSSatisfiesExpression(currentNode) ||
+      t.isTSNonNullExpression(currentNode)
+    ) {
+      currentNode.expression = substitute(currentNode.expression) as t.Expression;
+      return currentNode;
+    }
+
     return currentNode;
   };
 
   return substitute(cloned);
+}
+
+/**
+ * Adds the `const` declarations in a factory's body to the substitution map, in order,
+ * so a returned schema built from a local such as `const leaf = z.object({ field })`
+ * uses the call site's arguments instead of looking the local up by name. A local
+ * function is left out, since it is a helper rather than a schema.
+ */
+function addLocalConstBindings(factoryNode: t.Node, paramMap: Map<string, t.Node>): void {
+  const body =
+    t.isFunctionDeclaration(factoryNode) ||
+    t.isArrowFunctionExpression(factoryNode) ||
+    t.isFunctionExpression(factoryNode)
+      ? factoryNode.body
+      : null;
+
+  if (!body || !t.isBlockStatement(body)) {
+    return;
+  }
+
+  for (const statement of body.body) {
+    if (!t.isVariableDeclaration(statement) || statement.kind !== "const") {
+      continue;
+    }
+
+    for (const declarator of statement.declarations) {
+      if (
+        !t.isIdentifier(declarator.id) ||
+        !declarator.init ||
+        t.isArrowFunctionExpression(declarator.init) ||
+        t.isFunctionExpression(declarator.init)
+      ) {
+        continue;
+      }
+
+      // The map does not hold the local yet, so a reference to itself, for example
+      // inside `z.lazy`, stays an identifier and resolves like any other name.
+      paramMap.set(declarator.id.name, substituteParameters(declarator.init, paramMap));
+      logger.debug(`[Factory] Mapped local constant '${declarator.id.name}'`);
+    }
+  }
 }
 
 export function expandFactoryCall(
@@ -247,6 +313,8 @@ export function expandFactoryCall(
       }
     }
   }
+
+  addLocalConstBindings(factoryNode, paramMap);
 
   const returnNode = extractReturnNode(factoryNode);
   if (!returnNode) {
