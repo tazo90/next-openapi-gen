@@ -145,7 +145,6 @@ describe("TypeScript schema content helpers", () => {
           $ref: "#/components/schemas/ProviderSchema",
         },
         required: true,
-        example: "example",
       },
       {
         in: "query",
@@ -154,7 +153,6 @@ describe("TypeScript schema content helpers", () => {
           allOf: [{ $ref: "#/components/schemas/SafeRedirectPathSchema" }],
         },
         required: false,
-        example: "example",
       },
       {
         in: "query",
@@ -170,7 +168,6 @@ describe("TypeScript schema content helpers", () => {
         required: false,
         style: "deepObject",
         explode: true,
-        example: "example",
       },
       {
         in: "query",
