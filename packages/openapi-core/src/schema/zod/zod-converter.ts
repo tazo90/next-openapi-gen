@@ -288,8 +288,10 @@ export class ZodSchemaConverter {
   currentContentType: ContentType = "response";
   private readonly fileAccess: ZodConverterFileAccess;
   private readonly runtimeExporter = new ZodRuntimeExporter();
-  private readonly diagnostics: DiagnosticsCollector | undefined;
+  private diagnostics: DiagnosticsCollector | undefined;
   private readonly emittedUnknownDiagnostics = new Set<string>();
+  /** Where each Zod schema name is declared, as `file:line`, to detect reused names. */
+  private readonly schemaDeclarationSites = new Map<string, Set<string>>();
   private readonly performanceProfile: GenerationPerformanceProfile | undefined;
   private readonly runtimeState: SharedZodGenerationRuntime | undefined;
   private hasPreScanned = false;
@@ -2077,6 +2079,11 @@ export class ZodSchemaConverter {
 
                   // Check if is Zod schema
                   if (this.isZodSchema(declaration.init)) {
+                    const firstSite = this.recordSchemaDeclaration(
+                      schemaName,
+                      filePath,
+                      declaration,
+                    );
                     const decl = path.node.declaration;
                     const allComments = [
                       ...(path.node.leadingComments ?? []),
@@ -2104,6 +2111,17 @@ export class ZodSchemaConverter {
                       }
                     } else {
                       this.indexSchemaName(schemaName, filePath);
+                      if (firstSite && !this.processingSchemas.has(schemaName)) {
+                        this.currentFilePath = filePath;
+                        this.currentAST = ast;
+                        this.currentImports = importedModules;
+                        this.reportConflictingSchemaDeclaration(
+                          schemaName,
+                          firstSite,
+                          filePath,
+                          declaration,
+                        );
+                      }
                     }
                   }
                 }
@@ -2116,6 +2134,7 @@ export class ZodSchemaConverter {
               if (t.isIdentifier(declaration.id) && declaration.init) {
                 const schemaName = declaration.id.name;
                 if (this.isZodSchema(declaration.init)) {
+                  const firstSite = this.recordSchemaDeclaration(schemaName, filePath, declaration);
                   const allComments = [
                     ...(path.node.leadingComments ?? []),
                     ...(declaration.leadingComments ?? []),
@@ -2144,6 +2163,17 @@ export class ZodSchemaConverter {
                     }
                   } else {
                     this.indexSchemaName(schemaName, filePath);
+                    if (firstSite && !this.processingSchemas.has(schemaName)) {
+                      this.currentFilePath = filePath;
+                      this.currentAST = ast;
+                      this.currentImports = importedModules;
+                      this.reportConflictingSchemaDeclaration(
+                        schemaName,
+                        firstSite,
+                        filePath,
+                        declaration,
+                      );
+                    }
                   }
                 }
               }
@@ -2153,6 +2183,76 @@ export class ZodSchemaConverter {
       } catch (error) {
         logger.error(`Error pre-processing file ${filePath}: ${error}`);
       }
+    });
+  }
+
+  /**
+   * Records where a Zod schema name is declared. Returns the first declaration's site
+   * when this declaration is a different, later one, so the caller can compare them.
+   */
+  private recordSchemaDeclaration(
+    schemaName: string,
+    filePath: string,
+    declaration: t.VariableDeclarator,
+  ): string | undefined {
+    const site = `${filePath}:${declaration.loc?.start.line ?? declaration.start ?? 0}`;
+    let sites = this.schemaDeclarationSites.get(schemaName);
+    if (!sites) {
+      sites = new Set();
+      this.schemaDeclarationSites.set(schemaName, sites);
+    }
+    if (sites.has(site)) {
+      return undefined;
+    }
+
+    const [firstSite] = sites;
+    sites.add(site);
+    return firstSite;
+  }
+
+  /**
+   * Schemas are resolved and emitted by name, so a second Zod schema declared with a name
+   * that is already stored becomes the same component, and references to it get the
+   * stored shape. When the second declaration converts to a different schema, some
+   * routes silently get the wrong shape, so the conflict is reported with both sites.
+   * Declarations that convert to the same schema are harmless and not reported.
+   */
+  private reportConflictingSchemaDeclaration(
+    schemaName: string,
+    firstSite: string,
+    filePath: string,
+    declaration: t.VariableDeclarator,
+  ): void {
+    const storedSchema = this.getStoredSchema(schemaName);
+    if (!this.diagnostics || !storedSchema || !declaration.init) {
+      return;
+    }
+
+    const diagnostics = this.diagnostics;
+    const usedRuntimeExport = this.currentSchemaUsedRuntimeExport;
+    // Converting the declaration only to compare it must not report its own diagnostics.
+    this.diagnostics = undefined;
+    this.processingSchemas.add(schemaName);
+    let schema: OpenApiSchema;
+    try {
+      schema = this.processZodNode(declaration.init);
+    } finally {
+      this.processingSchemas.delete(schemaName);
+      this.diagnostics = diagnostics;
+      this.currentSchemaUsedRuntimeExport = usedRuntimeExport;
+    }
+
+    if (areSchemasEquivalent(storedSchema, schema)) {
+      return;
+    }
+
+    const site = `${filePath}:${declaration.loc?.start.line ?? declaration.start ?? 0}`;
+    diagnostics.add({
+      code: "duplicate-schema-name",
+      severity: "warning",
+      message: `Zod schema "${schemaName}" is declared with different shapes in ${firstSite} and ${site}. Schemas are matched by name, so both become one component and references to either get the same shape. Rename one of them.`,
+      filePath,
+      metadata: { name: schemaName, declarations: [firstSite, site] },
     });
   }
 
