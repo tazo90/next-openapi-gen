@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { Validator } from "@seriousme/openapi-schema-validator";
 import { OpenApiGenerator } from "next-openapi-gen";
 import { describe, expect, it } from "vitest";
 
+import { expectValidOpenApiDocument as expectValidSpec } from "../../helpers/spec-validation.js";
 import {
   createTempProject,
   generateFixtureSpec,
@@ -13,58 +13,8 @@ import {
 } from "../../helpers/test-project.js";
 
 const appRouterCoreFixture = getProjectFixturePath("next", "app-router", "core-flow");
-const appRouterZodCoverageFixture = getProjectFixturePath(
-  "next",
-  "app-router",
-  "zod-only-coverage",
-);
-const appRouterZodFullCoverageFixture = getProjectFixturePath(
-  "next",
-  "app-router",
-  "zod-full-coverage",
-);
-const appRouterTypescriptFullCoverageFixture = getProjectFixturePath(
-  "next",
-  "app-router",
-  "ts-full-coverage",
-);
-const tanstackCoreFixture = getProjectFixturePath("tanstack", "core-flow");
-const reactRouterCoreFixture = getProjectFixturePath("react-router", "core-flow");
-const appRouterCoreFlowAtScaleFixture = getProjectFixturePath(
-  "next",
-  "app-router",
-  "core-flow-at-scale",
-);
-const appRouterZodFullCoverageAtScaleFixture = getProjectFixturePath(
-  "next",
-  "app-router",
-  "zod-full-coverage-at-scale",
-);
-const tanstackCoreFlowAtScaleFixture = getProjectFixturePath("tanstack", "core-flow-at-scale");
-
-const frameworkFixtures = [
-  ["TanStack", tanstackCoreFixture],
-  ["React Router", reactRouterCoreFixture],
-] as const;
-
+// Plain "fixture X validates for version Y" sweeps live in tests/integration/regressions/spec-validity.test.ts.
 describe("OpenAPI document validation", () => {
-  it.each(["3.0", "3.1", "3.2"] as const)(
-    "validates generated core-flow fixture for OpenAPI %s",
-    async (openapiVersion) => {
-      expect.assertions(1);
-      const { project, spec } = generateFixtureSpec({
-        fixturePath: appRouterCoreFixture,
-        openapiVersion,
-      });
-
-      try {
-        await expectValidSpec(spec);
-      } finally {
-        project.cleanup();
-      }
-    },
-  );
-
   it("preserves 3.0 template metadata in the validated core-flow fixture", async () => {
     const { project, spec } = generateFixtureSpec({
       fixturePath: appRouterCoreFixture,
@@ -116,114 +66,6 @@ describe("OpenAPI document validation", () => {
       project.cleanup();
     }
   });
-
-  it.each(["3.0", "3.1", "3.2"] as const)(
-    "validates generated Zod-heavy fixture for OpenAPI %s",
-    async (openapiVersion) => {
-      expect.assertions(1);
-      const { project, spec } = generateFixtureSpec({
-        fixturePath: appRouterZodCoverageFixture,
-        openapiVersion,
-      });
-
-      try {
-        await expectValidSpec(spec);
-      } finally {
-        project.cleanup();
-      }
-    },
-  );
-
-  it.each(["3.0", "3.1", "3.2"] as const)(
-    "validates generated zod-full-coverage fixture for OpenAPI %s",
-    { timeout: 15_000 },
-    async (openapiVersion) => {
-      expect.assertions(3);
-      const { project, spec } = generateFixtureSpec({
-        fixturePath: appRouterZodFullCoverageFixture,
-        openapiVersion,
-      });
-
-      try {
-        await expectValidSpec(spec);
-        expect(spec.paths).toBeDefined();
-        expect(Object.keys(spec.paths ?? {}).length).toBeGreaterThan(0);
-      } finally {
-        project.cleanup();
-      }
-    },
-  );
-
-  it.each(["3.0", "3.1", "3.2"] as const)(
-    "validates generated ts-full-coverage fixture for OpenAPI %s",
-    { timeout: 15_000 },
-    async (openapiVersion) => {
-      expect.assertions(3);
-      const { project, spec } = generateFixtureSpec({
-        fixturePath: appRouterTypescriptFullCoverageFixture,
-        openapiVersion,
-      });
-
-      try {
-        await expectValidSpec(spec);
-        expect(spec.paths).toBeDefined();
-        expect(Object.keys(spec.paths ?? {}).length).toBeGreaterThan(0);
-      } finally {
-        project.cleanup();
-      }
-    },
-  );
-
-  it.each(
-    frameworkFixtures.flatMap(([frameworkName, fixturePath]) =>
-      (["3.0", "3.1", "3.2"] as const).map((openapiVersion) => ({
-        fixturePath,
-        frameworkName,
-        openapiVersion,
-      })),
-    ),
-  )(
-    "validates generated $frameworkName fixture for OpenAPI $openapiVersion",
-    async ({ fixturePath, openapiVersion }) => {
-      expect.assertions(3);
-      const { project, spec } = generateFixtureSpec({
-        fixturePath,
-        openapiVersion,
-      });
-
-      try {
-        await expectValidSpec(spec);
-        expect(spec.paths).toBeDefined();
-        expect(Object.keys(spec.paths ?? {}).length).toBeGreaterThan(0);
-      } finally {
-        project.cleanup();
-      }
-    },
-  );
-
-  it.each([
-    ["Next app router core at scale", appRouterCoreFlowAtScaleFixture],
-    ["Next app router zod full at scale", appRouterZodFullCoverageAtScaleFixture],
-    ["TanStack core at scale", tanstackCoreFlowAtScaleFixture],
-  ] as const)(
-    "validates generated at-scale fixture for OpenAPI 3.2 (%s)",
-    { timeout: 15_000 },
-    async (_label, fixturePath) => {
-      expect.assertions(3);
-      const { project, spec } = generateFixtureSpec({
-        fixturePath,
-        openapiVersion: "3.2",
-      });
-
-      try {
-        await expectValidSpec(spec);
-        expect(spec.paths).toBeDefined();
-        expect(Object.keys(spec.paths ?? {}).length).toBeGreaterThanOrEqual(45);
-      } finally {
-        project.cleanup();
-      }
-    },
-  );
 
   it("validates advanced OpenAPI 3.2 template passthrough features", async () => {
     const project = createTempProject("nxog-openapi-32-validation-");
@@ -547,10 +389,3 @@ export async function POST(): Promise<NextResponse<SearchResponse>> {
     }
   });
 });
-
-async function expectValidSpec(spec: unknown) {
-  const validator = new Validator();
-  const result = await validator.validate(spec);
-
-  expect(result).toMatchObject({ valid: true });
-}

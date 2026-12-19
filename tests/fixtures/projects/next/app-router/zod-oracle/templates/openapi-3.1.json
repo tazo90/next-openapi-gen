@@ -1,0 +1,15 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Zod Oracle Corpus",
+    "version": "1.0.0",
+    "description": "One route per Zod schema in src/schemas/cases.ts; compared against z.toJSONSchema by tests/integration/regressions/zod-oracle.test.ts"
+  },
+  "apiDir": "./src/app/api",
+  "schemaDir": "./src/schemas",
+  "schemaType": "zod",
+  "outputDir": "./public",
+  "outputFile": "openapi.json",
+  "includeOpenApiRoutes": false,
+  "debug": false
+}
