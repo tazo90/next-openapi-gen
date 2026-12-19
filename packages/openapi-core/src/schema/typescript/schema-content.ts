@@ -40,15 +40,19 @@ export function createMultipleResponsesSchema(
 export function createDefaultPathParamsSchema(paramNames: string[]): ParamSchema[] {
   return paramNames.map((paramName) => {
     const schema: OpenApiSchemaLike = { type: "string" };
-
-    return {
+    const param: ParamSchema = {
       name: paramName,
       in: "path",
       required: true,
       schema,
-      example: getExampleForParam(paramName, schema),
       description: `Path parameter: ${paramName}`,
     };
+    const example = getExampleForParam(paramName, schema);
+    if (example !== undefined) {
+      param.example = example;
+    }
+
+    return param;
   });
 }
 
@@ -116,7 +120,10 @@ export function createRequestParamsSchema(
       if (typeof value.example !== "undefined") {
         param.example = value.example;
       } else if (param.schema) {
-        param.example = getExampleForParam(name, param.schema);
+        const example = getExampleForParam(name, param.schema);
+        if (example !== undefined) {
+          param.example = example;
+        }
       }
 
       if (value.examples && typeof value.examples === "object" && !Array.isArray(value.examples)) {
