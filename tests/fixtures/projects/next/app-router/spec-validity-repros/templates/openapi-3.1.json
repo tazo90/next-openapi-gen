@@ -1,0 +1,15 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Spec Validity Repros",
+    "version": "1.0.0",
+    "description": "Minimal shapes that have produced invalid OpenAPI documents; see tests/integration/regressions/spec-validity-repros.test.ts"
+  },
+  "apiDir": "./src/app/api",
+  "schemaDir": ["./src/schemas", "./src/types"],
+  "schemaType": ["zod", "typescript"],
+  "outputDir": "./public",
+  "outputFile": "openapi.json",
+  "includeOpenApiRoutes": false,
+  "debug": false
+}

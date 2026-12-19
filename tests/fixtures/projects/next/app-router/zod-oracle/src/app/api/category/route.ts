@@ -1,0 +1,8 @@
+/**
+ * Category
+ * @body Category
+ * @response Category
+ */
+export async function POST(request: Request) {
+  return Response.json(await request.json());
+}

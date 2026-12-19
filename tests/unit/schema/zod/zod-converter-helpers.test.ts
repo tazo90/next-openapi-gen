@@ -482,9 +482,8 @@ describe("ZodSchemaConverter helper seams", () => {
     expect(converter.processZodNode(getFirstInitializer("z.coerce.number()"))).toEqual({
       type: "number",
     });
-    expect(converter.processZodNode(t.identifier("UnknownSchema"))).toEqual({
-      $ref: "#/components/schemas/UnknownSchema",
-    });
+    // A name that resolves to no schema must not become a $ref to a missing component.
+    expect(converter.processZodNode(t.identifier("UnknownSchema"))).toEqual({});
     expect(
       converter.processZodObject(
         getFirstInitializer(
