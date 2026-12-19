@@ -180,9 +180,24 @@ export function returnsZodSchemaNode(functionNode: t.Node, isZodSchema: IsZodSch
     return false;
   }
 
+  // A factory may build its schema in a local constant and return that name.
+  const localSchemaNames = new Set(
+    body.body.flatMap((statement) =>
+      t.isVariableDeclaration(statement) && statement.kind === "const"
+        ? statement.declarations.flatMap((declarator) =>
+            t.isIdentifier(declarator.id) && declarator.init && isZodSchema(declarator.init)
+              ? [declarator.id.name]
+              : [],
+          )
+        : [],
+    ),
+  );
+  const isReturnedSchema = (argument: t.Node): boolean =>
+    isZodSchema(argument) || (t.isIdentifier(argument) && localSchemaNames.has(argument.name));
+
   const checkStatements = (statements: t.Statement[]): boolean => {
     for (const stmt of statements) {
-      if (t.isReturnStatement(stmt) && stmt.argument && isZodSchema(stmt.argument)) {
+      if (t.isReturnStatement(stmt) && stmt.argument && isReturnedSchema(stmt.argument)) {
         return true;
       }
 
