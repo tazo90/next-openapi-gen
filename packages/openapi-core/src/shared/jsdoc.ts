@@ -86,17 +86,15 @@ export function parseJSDocBlock(commentValue: string, filePath?: string): DataTy
     }
   }
 
-  const firstLine = normalizedComment.split("\n")[0] as string;
-  if (!firstLine.trim().startsWith("@")) {
-    result.summary = firstLine.trim();
-  }
+  const leadingProse = extractLeadingProse(commentValue);
+  result.summary = leadingProse.summary;
 
   const explicitSummary = extractLineValue(normalizedComment, "@summary");
   if (explicitSummary) {
     result.summary = explicitSummary;
   }
 
-  result.description = extractDescription(normalizedComment);
+  result.description = extractDescription(normalizedComment) || leadingProse.description;
   result.tagSummary = extractLineValue(normalizedComment, "@tagSummary");
   result.tagDescription = extractLineValue(normalizedComment, "@tagDescription");
   result.tagKind = extractLineValue(normalizedComment, "@tagKind");
@@ -324,21 +322,23 @@ function consumeRequiredFlag(raw: string): { rest: string; required?: boolean } 
   if (!trimmed) {
     return { rest: "" };
   }
-  if (/^required(?:\s*=\s*true)?$/i.test(trimmed)) {
+  // The flags are lowercase keywords, so a schema named `Optional` or `Required` stays a
+  // type name.
+  if (/^required(?:\s*=\s*true)?$/.test(trimmed)) {
     return { rest: "", required: true };
   }
-  if (/^required\s*=\s*false$/i.test(trimmed) || /^optional$/i.test(trimmed)) {
+  if (/^required\s*=\s*false$/.test(trimmed) || /^optional$/.test(trimmed)) {
     return { rest: "", required: false };
   }
-  if (/\s+required(?:\s*=\s*true)?$/i.test(trimmed)) {
+  if (/\s+required(?:\s*=\s*true)?$/.test(trimmed)) {
     return {
-      rest: trimmed.replace(/\s+required(?:\s*=\s*true)?$/i, "").trim(),
+      rest: trimmed.replace(/\s+required(?:\s*=\s*true)?$/, "").trim(),
       required: true,
     };
   }
-  if (/\s+(?:optional|required\s*=\s*false)$/i.test(trimmed)) {
+  if (/\s+(?:optional|required\s*=\s*false)$/.test(trimmed)) {
     return {
-      rest: trimmed.replace(/\s+(?:optional|required\s*=\s*false)$/i, "").trim(),
+      rest: trimmed.replace(/\s+(?:optional|required\s*=\s*false)$/, "").trim(),
       required: false,
     };
   }
@@ -792,6 +792,54 @@ export function extractSchemaIdFromComments(
   return null;
 }
 
+const COMMENT_LINE_PREFIX_RE = /^\s*\*?\s*/;
+const SENTENCE_END_RE = /[.!?](?=\s+[A-Z`"'([])/;
+
+/**
+ * The prose before the first tag. Its first paragraph is the summary, joined when it is
+ * hard-wrapped; a wrapped paragraph of several sentences keeps only the first sentence there.
+ * Whatever prose is left becomes the description unless `@description` sets one.
+ */
+function extractLeadingProse(commentValue: string): { summary: string; description: string } {
+  const paragraphs: string[][] = [];
+  let current: string[] = [];
+  for (const rawLine of commentValue.split("\n")) {
+    const line = rawLine.replace(COMMENT_LINE_PREFIX_RE, "").trim();
+    if (line.startsWith("@")) {
+      break;
+    }
+    if (line) {
+      current.push(line);
+      continue;
+    }
+    if (current.length > 0) {
+      paragraphs.push(current);
+      current = [];
+    }
+  }
+  if (current.length > 0) {
+    paragraphs.push(current);
+  }
+
+  const [first, ...rest] = paragraphs;
+  if (!first) {
+    return { summary: "", description: "" };
+  }
+
+  const remainder = rest.map((paragraph) => paragraph.join("\n"));
+  let summary = first.join(" ");
+  if (first.length > 1) {
+    const text = first.join("\n");
+    const sentenceEnd = text.match(SENTENCE_END_RE);
+    if (sentenceEnd?.index !== undefined) {
+      summary = text.slice(0, sentenceEnd.index + 1).replaceAll("\n", " ");
+      remainder.unshift(text.slice(sentenceEnd.index + 1).trim());
+    }
+  }
+
+  return { summary, description: remainder.join("\n\n") };
+}
+
 /**
  * `@description` runs until the next line that starts a tag, as in JSDoc, so a long
  * description can wrap across lines. Line breaks are kept; Markdown renders them as spaces.
@@ -854,7 +902,8 @@ function collectExampleDefinitions(
       getCachedRegex(
         exampleTagRegexCache,
         tag,
-        () => new RegExp(`${escapeRegExp(tag)}\\s+([^\\n\\r@]+)`, "g"),
+        // Only a tag at the start of a line ends the value, so `ada@example.com` survives.
+        () => new RegExp(`^\\s*\\*?\\s*${escapeRegExp(tag)}\\s+([^\\n\\r]+)`, "gm"),
       ),
     ),
   ];
