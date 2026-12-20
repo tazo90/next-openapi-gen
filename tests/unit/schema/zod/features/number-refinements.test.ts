@@ -28,6 +28,38 @@ describe("Zod features › number refinements", () => {
     expect(convert("z.float64()", roots)).toEqual({ type: "number", format: "double" });
   });
 
+  it("does not add safe-integer bounds to int() on the runtime-export path", () => {
+    expect(convert("z.coerce.number().int()", roots)).toEqual({ type: "integer" });
+    expect(convert("z.coerce.number().int().min(1).max(100).default(20)", roots)).toEqual({
+      type: "integer",
+      minimum: 1,
+      maximum: 100,
+      default: 20,
+    });
+    expect(convert("z.coerce.number().int().nonnegative()", roots)).toEqual({
+      type: "integer",
+      minimum: 0,
+    });
+    expect(convert("z.string().pipe(z.coerce.number().int())", roots)).toEqual({
+      type: "integer",
+    });
+  });
+
+  it("keeps safe-integer bounds the user asked for on the runtime-export path", () => {
+    expect(convert("z.coerce.number().safe()", roots)).toEqual({
+      type: "integer",
+      minimum: -9007199254740991,
+      maximum: 9007199254740991,
+    });
+    expect(
+      convert("z.coerce.number().int().min(-9007199254740991).max(9007199254740991)", roots),
+    ).toEqual({
+      type: "integer",
+      minimum: -9007199254740991,
+      maximum: 9007199254740991,
+    });
+  });
+
   it("applies numeric refinements to top-level z.int()", () => {
     expect(convert("z.int().min(0)", roots)).toEqual({ type: "integer", minimum: 0 });
   });
