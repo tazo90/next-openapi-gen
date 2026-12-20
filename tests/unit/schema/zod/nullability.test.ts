@@ -21,4 +21,13 @@ describe("nullability", () => {
       anyOf: [{ $ref: "#/components/schemas/User" }, { type: "null" }],
     });
   });
+
+  it("leaves unconstrained schemas alone because they already admit null", () => {
+    expect(applyNullableWrapper({})).toEqual({});
+    expect(applyNullableWrapper({ description: "Free-form", "x-internal": true })).toEqual({
+      description: "Free-form",
+      "x-internal": true,
+    });
+    expect(applyNullableWrapper({ minLength: 1 })).toEqual({ minLength: 1, nullable: true });
+  });
 });

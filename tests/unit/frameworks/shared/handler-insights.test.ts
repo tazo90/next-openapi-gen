@@ -5,8 +5,25 @@ import { describe, expect, it } from "vitest";
 import {
   applyHandlerInsightsToDataTypes,
   collectHandlerInsights,
+  getFunctionLikeNode,
 } from "@workspace/openapi-core/frameworks/shared/handler-insights.js";
 import { parseTypeScriptFile } from "@workspace/openapi-core/shared/parse-typescript.js";
+
+function getExpression(source: string): t.Expression {
+  const statement = parseTypeScriptFile(source).program.body[0];
+  if (!statement || !t.isExpressionStatement(statement)) {
+    throw new Error("Expected an expression statement");
+  }
+  return statement.expression;
+}
+
+function getExportedDeclarator(source: string): t.VariableDeclarator {
+  const declaration = getExportedHandler(source);
+  if (!t.isVariableDeclaration(declaration) || !declaration.declarations[0]) {
+    throw new Error("Expected an exported variable declaration");
+  }
+  return declaration.declarations[0];
+}
 
 function getExportedHandler(source: string): t.Node {
   const ast = parseTypeScriptFile(source);
@@ -572,5 +589,74 @@ describe("applyHandlerInsightsToDataTypes", () => {
       `),
     );
     expect(dynamicQuery.inferredQueryParamNames).toEqual([]);
+  });
+});
+
+describe("handler shapes", () => {
+  it("infers from a bare arrow handler as passed to Hono and Express routes", () => {
+    const insights = collectHandlerInsights(
+      getExpression(`async (c) => {
+        const input = CreatePostSchema.parse(await c.req.json());
+        return Response.json(input, { status: 201 });
+      }`),
+    );
+
+    expect(insights.inferredBodyType).toBe("CreatePostSchema");
+    expect(insights.inferredResponses).toEqual([
+      expect.objectContaining({ statusCode: "201", schema: { type: "object" } }),
+    ]);
+  });
+
+  it("treats a concise arrow body as the returned response", () => {
+    const insights = collectHandlerInsights(
+      getExportedDeclarator("export const GET = () => Response.json([1, 2]);"),
+    );
+
+    expect(insights.inferredResponses).toEqual([
+      expect.objectContaining({
+        statusCode: "200",
+        schema: { type: "array", items: { type: "number" } },
+      }),
+    ]);
+  });
+
+  it.each([
+    [
+      "a wrapper call",
+      "export const POST = withAuth(async (request: Request) => { const input = Schema.parse(await request.json()); return Response.json(input, { status: 201 }); });",
+    ],
+    [
+      "a member wrapper call with trailing options",
+      "export const POST = bsb.route(async (request: Request) => { const input = Schema.parse(await request.json()); return Response.json(input, { status: 201 }); }, { auth: true });",
+    ],
+    [
+      "nested wrapper calls",
+      "export const POST = withLogging(withAuth(async (request: Request) => { const input = Schema.parse(await request.json()); return Response.json(input, { status: 201 }); }));",
+    ],
+    [
+      "satisfies",
+      "export const POST = (async (request: Request) => { const input = Schema.parse(await request.json()); return Response.json(input, { status: 201 }); }) satisfies Handler;",
+    ],
+    [
+      "as",
+      "export const POST = (async function (request: Request) { const input = Schema.parse(await request.json()); return Response.json(input, { status: 201 }); }) as Handler;",
+    ],
+    [
+      "a typed const",
+      "export const POST: Handler = async (request) => { const input = Schema.parse(await request.json()); return Response.json(input, { status: 201 }); };",
+    ],
+  ])("infers through %s", (_shape, source) => {
+    const insights = collectHandlerInsights(getExportedDeclarator(source));
+
+    expect(insights.inferredBodyType).toBe("Schema");
+    expect(insights.inferredResponses).toEqual([expect.objectContaining({ statusCode: "201" })]);
+  });
+
+  it("returns null when no function can be resolved", () => {
+    expect(getFunctionLikeNode(null)).toBeNull();
+    expect(getFunctionLikeNode(getExportedDeclarator("export const GET = handler;"))).toBeNull();
+    expect(
+      getFunctionLikeNode(getExportedDeclarator("export const GET = withAuth(handler, ...rest);")),
+    ).toBeNull();
   });
 });

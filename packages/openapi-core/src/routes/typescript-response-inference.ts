@@ -212,25 +212,26 @@ function inferResponsesFromReturns(
   }
 
   const responses: InferredResponseDefinition[] = [];
-  visitReturns(
-    functionLike.body,
-    (expression) => {
-      const inferredResponse = inferResponseFromExpression(expression, sourceFile, checker, ts);
-      if (inferredResponse) {
-        responses.push(inferredResponse);
-        return;
-      }
+  const onReturnExpression = (expression: ts.Expression) => {
+    const inferredResponse = inferResponseFromExpression(expression, sourceFile, checker, ts);
+    if (inferredResponse) {
+      responses.push(inferredResponse);
+      return;
+    }
 
-      diagnostics.push({
-        code: "response-inference-unresolved",
-        severity: "warning",
-        message:
-          "Could not fully infer a response schema from a return statement. Add an explicit @response tag to make the output deterministic.",
-        filePath: sourceFile.fileName,
-      });
-    },
-    ts,
-  );
+    diagnostics.push({
+      code: "response-inference-unresolved",
+      severity: "warning",
+      message:
+        "Could not fully infer a response schema from a return statement. Add an explicit @response tag to make the output deterministic.",
+      filePath: sourceFile.fileName,
+    });
+  };
+  if (ts.isBlock(functionLike.body)) {
+    visitReturns(functionLike.body, onReturnExpression, ts);
+  } else {
+    onReturnExpression(functionLike.body);
+  }
 
   return dedupeResponses(responses);
 }
@@ -324,19 +325,37 @@ function inferResponseFromSignature(
 }
 
 function getFunctionLikeNode(
-  node: ts.Node,
+  node: ts.Node | undefined,
   ts: TypeScriptRuntime,
 ): ts.FunctionLikeDeclaration | undefined {
-  if (ts.isFunctionDeclaration(node)) {
+  if (!node) {
+    return undefined;
+  }
+
+  if (ts.isFunctionDeclaration(node) || ts.isArrowFunction(node) || ts.isFunctionExpression(node)) {
     return node;
   }
 
+  if (ts.isVariableDeclaration(node)) {
+    return getFunctionLikeNode(node.initializer, ts);
+  }
+
   if (
-    ts.isVariableDeclaration(node) &&
-    node.initializer &&
-    (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))
+    ts.isSatisfiesExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isNonNullExpression(node) ||
+    ts.isParenthesizedExpression(node)
   ) {
-    return node.initializer;
+    return getFunctionLikeNode(node.expression, ts);
+  }
+
+  if (ts.isCallExpression(node)) {
+    for (let index = node.arguments.length - 1; index >= 0; index -= 1) {
+      const functionLike = getFunctionLikeNode(node.arguments[index], ts);
+      if (functionLike) {
+        return functionLike;
+      }
+    }
   }
 
   return undefined;

@@ -6,5 +6,5 @@ export function createTanStackFrameworkSource(
   config: ResolvedOpenApiConfig,
   performanceProfile?: GenerationPerformanceProfile,
 ): GenericRouteSource {
-  return new GenericRouteSource(config, {}, performanceProfile);
+  return new GenericRouteSource(config, { pathConvention: "tanstack" }, performanceProfile);
 }

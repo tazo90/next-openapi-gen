@@ -209,6 +209,34 @@ Common uses:
 Use fragments when you need richer OpenAPI objects without moving your whole
 workflow away from code-first generation.
 
+### Merge a spec from another generator
+
+A fragment can be a whole slice of API that another tool generates, such as
+[oRPC](https://orpc.unnoq.com/) (`@orpc/openapi`), `hono-openapi`, or a spec
+exported from another service. There is no adapter to install: generate that
+spec to JSON or YAML before `openapi-gen generate` runs, and list the file in
+`schemaFiles`. The README has a complete oRPC script.
+
+How the merge works:
+
+- Fragments merge first, in `schemaFiles` order, then discovered routes are
+  added. Objects merge key by key, and arrays (such as `tags`) are
+  concatenated.
+- If a fragment and a discovered route share a path, the generated path item
+  replaces the fragment's. Keep the two sets of paths apart. For a catch-all
+  route that only forwards to the other framework (for example
+  `app/api/rpc/[[...rest]]/route.ts`), use `ignoreRoutes`.
+- Paths are relative to the document's server URL (`/api` for Next.js by
+  default). Add the other handler's mount prefix to each path key, for example
+  `/planets` → `/rpc/planets` for an oRPC handler at `/api/rpc`.
+- `components` merge with the generated ones. Keep schema names distinct: on a
+  clash, one definition replaces the other.
+- Top-level values in a fragment override the template. Write only `paths`,
+  `components`, `webhooks`, and `tags`, not the other generator's `openapi`,
+  `info`, or `servers`.
+- Fragment files are part of the cache inputs and `generate --watch`, so
+  regenerating the fragment triggers a fresh spec.
+
 ## Drizzle and drizzle-zod
 
 `next-openapi-gen` works well with schemas created by `drizzle-zod`, which helps

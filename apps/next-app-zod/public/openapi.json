@@ -6234,7 +6234,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -6244,7 +6244,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -6335,8 +6335,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -6378,8 +6378,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -6427,8 +6427,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -6463,7 +6463,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -6473,7 +6473,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -6564,8 +6564,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -6607,8 +6607,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -6656,8 +6656,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -6692,7 +6692,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -6702,7 +6702,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -6793,8 +6793,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -6836,8 +6836,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -6885,8 +6885,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -6956,7 +6956,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -6966,7 +6966,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -7057,8 +7057,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -7100,8 +7100,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -7149,8 +7149,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -7185,7 +7185,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -7195,7 +7195,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -7286,8 +7286,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -7329,8 +7329,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -7378,8 +7378,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -7414,7 +7414,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -7424,7 +7424,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -7515,8 +7515,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -7558,8 +7558,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -7607,8 +7607,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -7643,7 +7643,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -7653,7 +7653,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -7744,8 +7744,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -7787,8 +7787,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -7836,8 +7836,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -7872,7 +7872,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -7882,7 +7882,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -7973,8 +7973,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -8016,8 +8016,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -8065,8 +8065,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -8429,7 +8429,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -8439,7 +8439,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -8530,8 +8530,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -8573,8 +8573,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -8622,8 +8622,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -8866,7 +8866,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -8876,7 +8876,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -8967,8 +8967,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -9010,8 +9010,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -9059,8 +9059,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -9095,7 +9095,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -9105,7 +9105,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -9196,8 +9196,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -9239,8 +9239,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -9288,8 +9288,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -9406,7 +9406,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -9416,7 +9416,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -9507,8 +9507,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -9550,8 +9550,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -9599,8 +9599,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -9668,7 +9668,7 @@
               "description": "Filter by status"
             },
             "description": "Filter by status",
-            "example": "example"
+            "example": "pending"
           },
           {
             "in": "query",
@@ -9680,7 +9680,7 @@
               "description": "Filter orders from date"
             },
             "description": "Filter orders from date",
-            "example": "example"
+            "example": "2023-01-01T00:00:00Z"
           },
           {
             "in": "query",
@@ -9692,7 +9692,7 @@
               "description": "Filter orders to date"
             },
             "description": "Filter orders to date",
-            "example": "example"
+            "example": "2023-01-01T00:00:00Z"
           },
           {
             "in": "query",
@@ -9841,7 +9841,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -9851,7 +9851,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -10222,7 +10222,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -10232,7 +10232,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -10363,8 +10363,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: organizationId"
+            "description": "Path parameter: organizationId",
+            "example": "123"
           }
         ],
         "security": [
@@ -10406,8 +10406,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: organizationId"
+            "description": "Path parameter: organizationId",
+            "example": "123"
           }
         ],
         "security": [
@@ -10455,8 +10455,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: organizationId"
+            "description": "Path parameter: organizationId",
+            "example": "123"
           }
         ],
         "security": [
@@ -10491,7 +10491,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -10501,7 +10501,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -10592,8 +10592,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -10635,8 +10635,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -10684,8 +10684,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -10749,7 +10749,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -10759,7 +10759,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -10857,7 +10857,7 @@
           {
             "in": "query",
             "name": "currency",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string",
               "enum": [
@@ -11159,7 +11159,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -11169,7 +11169,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -11201,8 +11201,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: organizationId"
+            "description": "Path parameter: organizationId",
+            "example": "123"
           }
         ],
         "responses": {
@@ -11233,8 +11233,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: organizationId"
+            "description": "Path parameter: organizationId",
+            "example": "123"
           }
         ],
         "security": [
@@ -11281,8 +11281,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: organizationId"
+            "description": "Path parameter: organizationId",
+            "example": "123"
           },
           {
             "name": "projectId",
@@ -11291,8 +11291,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: projectId"
+            "description": "Path parameter: projectId",
+            "example": "123"
           }
         ],
         "security": [
@@ -11334,8 +11334,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: organizationId"
+            "description": "Path parameter: organizationId",
+            "example": "123"
           },
           {
             "name": "projectId",
@@ -11344,8 +11344,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: projectId"
+            "description": "Path parameter: projectId",
+            "example": "123"
           }
         ],
         "security": [
@@ -11393,8 +11393,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: organizationId"
+            "description": "Path parameter: organizationId",
+            "example": "123"
           },
           {
             "name": "projectId",
@@ -11403,8 +11403,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: projectId"
+            "description": "Path parameter: projectId",
+            "example": "123"
           }
         ],
         "security": [
@@ -11439,7 +11439,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -11449,7 +11449,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -11540,8 +11540,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -11583,8 +11583,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -11632,8 +11632,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -11668,7 +11668,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -11678,7 +11678,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -11769,8 +11769,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -11812,8 +11812,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -11861,8 +11861,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -11900,8 +11900,7 @@
               "minLength": 16,
               "description": "API key issued to the caller"
             },
-            "description": "API key issued to the caller",
-            "example": "example"
+            "description": "API key issued to the caller"
           },
           {
             "in": "header",
@@ -12097,7 +12096,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -12107,7 +12106,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -12198,8 +12197,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -12241,8 +12240,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -12290,8 +12289,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -12326,7 +12325,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -12336,7 +12335,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -12427,8 +12426,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -12470,8 +12469,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -12519,8 +12518,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -12555,7 +12554,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -12565,7 +12564,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -12597,8 +12596,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: projectId"
+            "description": "Path parameter: projectId",
+            "example": "123"
           }
         ],
         "responses": {
@@ -12629,8 +12628,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: projectId"
+            "description": "Path parameter: projectId",
+            "example": "123"
           }
         ],
         "security": [
@@ -12677,8 +12676,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: projectId"
+            "description": "Path parameter: projectId",
+            "example": "123"
           },
           {
             "name": "id",
@@ -12687,8 +12686,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -12730,8 +12729,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: projectId"
+            "description": "Path parameter: projectId",
+            "example": "123"
           },
           {
             "name": "id",
@@ -12740,8 +12739,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -12789,8 +12788,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: projectId"
+            "description": "Path parameter: projectId",
+            "example": "123"
           },
           {
             "name": "id",
@@ -12799,8 +12798,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -12835,7 +12834,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -12845,7 +12844,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -12936,8 +12935,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -12979,8 +12978,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -13028,8 +13027,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -13106,8 +13105,7 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/PaginationSchema"
-            },
-            "example": "example"
+            }
           },
           {
             "in": "query",
@@ -13122,8 +13120,7 @@
               }
             },
             "style": "deepObject",
-            "explode": true,
-            "example": "example"
+            "explode": true
           }
         ],
         "responses": {
@@ -13443,7 +13440,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -13453,7 +13450,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -13544,8 +13541,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -13587,8 +13584,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -13636,8 +13633,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -13672,7 +13669,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -13682,7 +13679,7 @@
               "type": "string",
               "pattern": "^\\d+$"
             },
-            "example": "example"
+            "example": "1"
           },
           {
             "in": "query",
@@ -13773,8 +13770,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -13816,8 +13813,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -13865,8 +13862,8 @@
             "schema": {
               "type": "string"
             },
-            "example": "123",
-            "description": "Path parameter: id"
+            "description": "Path parameter: id",
+            "example": "123"
           }
         ],
         "security": [
@@ -13890,7 +13887,7 @@
       "post": {
         "operationId": "zodReceivePaymentEvent",
         "summary": "Payment webhook",
-        "description": "Endpoint invoked by the platform when a payment changes state. The request body is a",
+        "description": "Endpoint invoked by the platform when a payment changes state. The request body is a\ndiscriminated union keyed on `type`; callers that cannot inspect the tag should fall back\nto `payment.succeeded` per `@discriminator defaultMapping`.",
         "tags": [
           "Webhooks",
           "Billing",

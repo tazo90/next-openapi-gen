@@ -24,6 +24,7 @@ describe("processImports", () => {
       },
       drizzleZodImports: ["drizzleDefault", "createInsertSchema", "makeSelect"],
       zodLocalName: "z",
+      zodLocalNames: ["z"],
       zodImportSource: "zod",
     });
   });
@@ -63,5 +64,15 @@ describe("processImports", () => {
       import z from "zod";
     `);
     expect(processImports(ast).zodLocalName).toBe("z");
+  });
+
+  it("tracks every Zod binding when a file imports Zod more than once", () => {
+    const ast = parseTypeScriptFile(`
+      import { z } from "zod";
+      import * as zm from "zod/mini";
+    `);
+    const result = processImports(ast);
+    expect(result.zodLocalNames).toEqual(["z", "zm"]);
+    expect(result.zodLocalName).toBe("zm");
   });
 });

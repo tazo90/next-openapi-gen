@@ -31,7 +31,7 @@ Please be respectful and constructive in all interactions.
 ### Requirements
 
 - Node.js `>=24`
-- Corepack with the repository-pinned pnpm version (`pnpm@11.9.0`)
+- Corepack with the repository-pinned pnpm version (`pnpm@12.27.0`)
 
 ### 1. Fork and Clone
 

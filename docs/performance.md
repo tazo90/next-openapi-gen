@@ -78,7 +78,7 @@ OPENAPI_GEN_CACHE=0 pnpm generate:apps
 OPENAPI_GEN_CACHE=1 pnpm generate:apps
 ```
 
-The disk cache fingerprints config files, API route files, schema files, custom schema files, package metadata, lockfile, and `tsconfig.json`. It reuses the existing spec only when inputs are unchanged and no docs or SDK side effects need to run.
+The disk cache fingerprints config files, API route files, schema files, custom schema files, package metadata, lockfile, and `tsconfig.json`, plus every other source file the previous run read while converting schemas (for example a Zod module imported from outside `schemaDir`). It reuses the existing spec only when inputs are unchanged and no docs or SDK side effects need to run; an output file that was edited or deleted since is rewritten from the cached document. Route fragments are rebuilt when a schema name they use resolves to a different set of declaring files.
 
 ## Parallel Parse Prototype
 

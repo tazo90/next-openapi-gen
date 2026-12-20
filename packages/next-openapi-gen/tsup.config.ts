@@ -26,6 +26,7 @@ export default defineConfig({
     "@babel/types",
     "commander",
     "fs-extra",
+    "jiti",
     "js-yaml",
     "ora",
     "typescript",

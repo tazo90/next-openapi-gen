@@ -3,10 +3,7 @@ import path from "node:path";
 import type { SpecEmitter } from "@workspace/openapi-core/core/adapters.js";
 import { writeDocumentArtifact } from "@workspace/openapi-core/core/artifact-writer.js";
 import { loadYamlOrJson } from "@workspace/openapi-core/core/document-io.js";
-import {
-  relativizeDocumentUri,
-  resolveDocumentSelf,
-} from "@workspace/openapi-core/core/document-uri.js";
+import { relativizeDocumentUri } from "@workspace/openapi-core/core/document-uri.js";
 import { expandFileGlobs } from "@workspace/openapi-core/core/file-globs.js";
 import type { OpenApiDocument } from "@workspace/openapi-core/shared/types.js";
 
@@ -60,9 +57,6 @@ export function createOverlayEmitter(): SpecEmitter {
           overlayConfig.generate.outputFile ?? "overlay.yaml",
         );
         overlay.extends = relativizeDocumentUri(outputFile, context.outputFile);
-        if (version.startsWith("1.2")) {
-          overlay.$self = resolveDocumentSelf(overlay.$self, outputFile);
-        }
         const finalized = getOverlayVersionProcessor(version).finalize(overlay);
         writeDocumentArtifact(outputFile, finalized);
         artifacts.push({ kind: "overlay" as const, path: outputFile });

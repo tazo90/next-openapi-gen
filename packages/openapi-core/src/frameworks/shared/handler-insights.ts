@@ -92,8 +92,8 @@ export function collectHandlerInsights(
     options,
   );
 
-  if (!t.isBlockStatement(functionLike.body) && requiresCheckerForExpression(functionLike.body)) {
-    requiresTypeScriptChecker = true;
+  if (!t.isBlockStatement(functionLike.body)) {
+    handleReturnExpression(functionLike.body);
   }
 
   if (
@@ -174,7 +174,7 @@ function buildHandlerDiagnostics(
 }
 
 function seedParameterAliases(
-  functionLike: t.FunctionDeclaration | t.FunctionExpression | t.ArrowFunctionExpression,
+  functionLike: HandlerFunctionNode,
   aliases: Map<string, HandlerValueSource>,
   options: HandlerInsightOptions,
 ): void {
@@ -690,15 +690,57 @@ function getPropertyName(key: t.Node): string | null {
   return null;
 }
 
-function getFunctionLikeNode(
-  handlerNode: t.Node,
-): t.FunctionDeclaration | t.FunctionExpression | t.ArrowFunctionExpression | null {
-  if (t.isFunctionDeclaration(handlerNode) || t.isFunctionExpression(handlerNode)) {
+export type HandlerFunctionNode =
+  | t.FunctionDeclaration
+  | t.FunctionExpression
+  | t.ArrowFunctionExpression;
+
+/**
+ * Resolves the function that implements a route handler. Accepts the handler
+ * itself (function declaration/expression or arrow, as passed to Hono/Express
+ * call-expression routes) or a variable declarator, and unwraps
+ * `satisfies`/`as`/parentheses and wrapper calls such as `withAuth(handler)`
+ * or `bsb.route(handler)` by following the last function argument.
+ */
+export function getFunctionLikeNode(
+  handlerNode: t.Node | null | undefined,
+): HandlerFunctionNode | null {
+  if (!handlerNode) {
+    return null;
+  }
+
+  if (
+    t.isFunctionDeclaration(handlerNode) ||
+    t.isFunctionExpression(handlerNode) ||
+    t.isArrowFunctionExpression(handlerNode)
+  ) {
     return handlerNode;
   }
 
-  if (t.isVariableDeclarator(handlerNode) && t.isArrowFunctionExpression(handlerNode.init)) {
-    return handlerNode.init;
+  if (t.isVariableDeclarator(handlerNode)) {
+    return getFunctionLikeNode(handlerNode.init);
+  }
+
+  if (
+    t.isTSSatisfiesExpression(handlerNode) ||
+    t.isTSAsExpression(handlerNode) ||
+    t.isTSNonNullExpression(handlerNode) ||
+    t.isParenthesizedExpression(handlerNode)
+  ) {
+    return getFunctionLikeNode(handlerNode.expression);
+  }
+
+  if (t.isCallExpression(handlerNode)) {
+    for (let index = handlerNode.arguments.length - 1; index >= 0; index -= 1) {
+      const argument = handlerNode.arguments[index];
+      const functionLike =
+        argument && !t.isSpreadElement(argument) && !t.isArgumentPlaceholder(argument)
+          ? getFunctionLikeNode(argument)
+          : null;
+      if (functionLike) {
+        return functionLike;
+      }
+    }
   }
 
   return null;

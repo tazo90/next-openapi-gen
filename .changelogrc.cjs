@@ -1,5 +1,5 @@
 module.exports = {
-  writerOpts: {
+  writer: {
     transform: (commit, context) => {
       const issues = [];
 
