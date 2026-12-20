@@ -80,7 +80,8 @@ export async function POST() {}
       const arazzo = fs.readFileSync(path.join(project.root, "public", "arazzo.yaml"), "utf8");
 
       expect(arazzo).toContain("arazzo: 1.1.0");
-      expect(arazzo).toContain("$self:");
+      // $self is optional; without one in the source, no machine path is written.
+      expect(arazzo).not.toContain("$self:");
       expect(arazzo).toContain("operationId: getOrdersList");
       expect(arazzo).toContain("type: openapi");
       expect(arazzo).toContain("./openapi.json");

@@ -94,7 +94,7 @@
     "test": "pnpm --dir ../.. test:unit && pnpm --dir ../.. test:integration",
     "test:coverage": "pnpm --dir ../.. test:coverage:next-openapi-gen",
     "typecheck": "tsc --noEmit",
-    "version": "conventional-changelog -p angular -i ../../CHANGELOG.md -s -n ../../.changelogrc.cjs && git add ../../CHANGELOG.md"
+    "version": "conventional-changelog -p angular -i ../../CHANGELOG.md -n ../../.changelogrc.cjs && git add ../../CHANGELOG.md"
   },
   "dependencies": {
     "@babel/parser": "catalog:",
@@ -120,7 +120,7 @@
     "@workspace/openapi-framework-remix": "workspace:*",
     "@workspace/openapi-framework-sveltekit": "workspace:*",
     "@workspace/openapi-framework-tanstack": "workspace:*",
-    "conventional-changelog-cli": "catalog:",
+    "conventional-changelog": "catalog:",
     "np": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",

@@ -31,7 +31,8 @@ export class ZodRuntimeExporter {
           : {}),
       });
 
-      return normalizeJsonSchema(jsonSchema);
+      const normalized = normalizeJsonSchema(jsonSchema);
+      return requestsSafeIntegerBounds(node) ? normalized : stripSafeIntegerBounds(normalized);
     } catch (error) {
       logger.debug(`Zod runtime export fell back to AST conversion: ${String(error)}`);
       return null;
@@ -642,6 +643,56 @@ function isProcessableNode(
 
 function isObjectLikeSchema(schema: z.ZodTypeAny): schema is z.ZodObject<any> {
   return typeof (schema as any).shape === "object" || typeof (schema as any).shape === "function";
+}
+
+const MAX_SAFE_INTEGER = Number.MAX_SAFE_INTEGER;
+
+/**
+ * Zod 4 writes `int()` as an integer bounded to ±(2^53 - 1). The AST path emits
+ * a plain `integer` for `int()`, so drop those implicit bounds here too unless
+ * the source asks for them (`.safe()` or an explicit `MAX_SAFE_INTEGER`).
+ */
+function requestsSafeIntegerBounds(node: t.Node): boolean {
+  let requested = false;
+  t.traverseFast(node, (child) => {
+    if (requested) {
+      return;
+    }
+    if (
+      (t.isIdentifier(child) &&
+        (child.name === "safe" ||
+          child.name === "MAX_SAFE_INTEGER" ||
+          child.name === "MIN_SAFE_INTEGER")) ||
+      (t.isNumericLiteral(child) && child.value === MAX_SAFE_INTEGER)
+    ) {
+      requested = true;
+    }
+  });
+  return requested;
+}
+
+function stripSafeIntegerBounds(schema: OpenApiSchema): OpenApiSchema {
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      value.forEach(visit);
+      return;
+    }
+    if (!value || typeof value !== "object") {
+      return;
+    }
+    const record = value as Record<string, unknown>;
+    if (record.type === "integer") {
+      if (record.minimum === -MAX_SAFE_INTEGER) {
+        delete record.minimum;
+      }
+      if (record.maximum === MAX_SAFE_INTEGER) {
+        delete record.maximum;
+      }
+    }
+    Object.values(record).forEach(visit);
+  };
+  visit(schema);
+  return schema;
 }
 
 function normalizeJsonSchema(schema: z.core.JSONSchema.BaseSchema | boolean): OpenApiSchema {
