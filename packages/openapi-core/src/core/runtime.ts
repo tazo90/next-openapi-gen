@@ -22,6 +22,8 @@ export type CachedRouteFragment = {
   mtimeMs: number;
   paths: Record<string, OpenApiPathItem>;
   schemaDependencies: string[];
+  /** Schema names the fragment resolved; re-checked against the current index before reuse. */
+  schemaNames: string[];
   schemas: Record<string, OpenApiSchema>;
   size: number;
   tags: Record<string, OpenApiTag>;
@@ -74,6 +76,8 @@ export type SharedGenerationRuntime = {
     fileASTCache: Map<string, t.File>;
     fileContentCache: Map<string, CachedFileContent>;
     routeFragments: Map<string, CachedRouteFragment>;
+    /** Schema name → declaring files from the run that built `routeFragments`. */
+    schemaNameIndex: Record<string, string[]> | null;
     statCache: Record<string, import("node:fs").Stats>;
   };
   schema: {
@@ -82,6 +86,8 @@ export type SharedGenerationRuntime = {
     fileASTCache: Map<string, import("@babel/types").File>;
     schemaFiles: string[] | null;
     schemaDefinitionIndex: Record<string, string[]>;
+    /** Every source file the schema processors have read; persisted as disk cache inputs. */
+    sourceFiles: Set<string>;
     typescript: SharedTypeScriptGenerationRuntime;
     zod: SharedZodGenerationRuntime;
   };
@@ -94,6 +100,7 @@ export function createSharedGenerationRuntime(): SharedGenerationRuntime {
       fileASTCache: new Map(),
       fileContentCache: new Map(),
       routeFragments: new Map(),
+      schemaNameIndex: null,
       statCache: {},
     },
     schema: {
@@ -102,6 +109,7 @@ export function createSharedGenerationRuntime(): SharedGenerationRuntime {
       fileASTCache: new Map(),
       schemaFiles: null,
       schemaDefinitionIndex: {},
+      sourceFiles: new Set(),
       typescript: createSharedTypeScriptGenerationRuntime(),
       zod: createSharedZodGenerationRuntime(),
     },
@@ -180,11 +188,13 @@ export function resetSharedGenerationRuntime(runtime: SharedGenerationRuntime): 
   runtime.routeScan.fileASTCache.clear();
   runtime.routeScan.fileContentCache.clear();
   runtime.routeScan.routeFragments.clear();
+  runtime.routeScan.schemaNameIndex = null;
   clearRecord(runtime.schema.directoryCache);
   clearRecord(runtime.schema.statCache);
   runtime.schema.fileASTCache.clear();
   runtime.schema.schemaFiles = null;
   clearRecord(runtime.schema.schemaDefinitionIndex);
+  runtime.schema.sourceFiles.clear();
   clearTypeScriptRuntime(runtime.schema.typescript);
   clearZodRuntime(runtime.schema.zod);
   clearTypeScriptProjectCache();

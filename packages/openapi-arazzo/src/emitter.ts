@@ -3,10 +3,7 @@ import path from "node:path";
 import type { SpecEmitter } from "@workspace/openapi-core/core/adapters.js";
 import { writeDocumentArtifact } from "@workspace/openapi-core/core/artifact-writer.js";
 import { loadYamlOrJson } from "@workspace/openapi-core/core/document-io.js";
-import {
-  relativizeDocumentUri,
-  resolveDocumentSelf,
-} from "@workspace/openapi-core/core/document-uri.js";
+import { relativizeDocumentUri } from "@workspace/openapi-core/core/document-uri.js";
 import { expandFileGlobs } from "@workspace/openapi-core/core/file-globs.js";
 
 import { compileArazzoDescription } from "./compile.js";
@@ -48,10 +45,6 @@ export function createArazzoEmitter(): SpecEmitter {
             },
           ];
 
-      if (version.startsWith("1.1")) {
-        merged.$self = resolveDocumentSelf(merged.$self, outputFile);
-      }
-
       const compiled = compileArazzoDescription(merged, context.ir, context.diagnostics, files[0]);
       const finalized = finalizeArazzoDocument(compiled, version, context.diagnostics, files[0]);
       writeDocumentArtifact(outputFile, finalized);
@@ -75,6 +68,7 @@ function mergeArazzoFiles(filePaths: string[], version: string): ArazzoDescripti
   return {
     arazzo: version,
     info: first.info,
+    ...(first.$self ? { $self: first.$self } : {}),
     sourceDescriptions: documents.flatMap((document) => document.sourceDescriptions ?? []),
     workflows: documents.flatMap((document) => document.workflows ?? []),
     components: documents.reduce<Record<string, unknown>>((components, document) => {

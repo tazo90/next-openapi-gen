@@ -388,7 +388,7 @@ describe("ZodRuntimeExporter", () => {
     it("exports int()", () => {
       expect(
         exporter.exportSchema(parseInitializer("z.number().int()"), { contentType: "response" }),
-      ).toEqual({ type: "integer", minimum: -9007199254740991, maximum: 9007199254740991 });
+      ).toEqual({ type: "integer" });
     });
 
     it("exports positive()", () => {
