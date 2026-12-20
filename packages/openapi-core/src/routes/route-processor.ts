@@ -96,10 +96,7 @@ export class RouteProcessor {
     });
   }
 
-  private processResponsesFromConfig(
-    dataTypes: DataTypes,
-    method: string,
-  ): OpenApiOperation["responses"] {
+  processResponsesFromConfig(dataTypes: DataTypes, method: string): OpenApiOperation["responses"] {
     return this.responseProcessor.processResponses(dataTypes, method);
   }
 

@@ -91,8 +91,9 @@ export const posts = pgTable("posts", {
 
 ```typescript
 // src/schemas/post.ts
-import { createInsertSchema, createSelectSchema } from "drizzle-zod";
+
 import { posts } from "@/db/schema";
+import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 
 export const CreatePostSchema = createInsertSchema(posts, {
   title: (schema) => schema.title.min(5).max(255),

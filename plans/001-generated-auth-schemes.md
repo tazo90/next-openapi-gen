@@ -483,6 +483,7 @@ Recommended:
 
 ```ts
 import { OpenApiGenerator } from "next-openapi-gen";
+
 import zodConfig from "../../../apps/next-app-zod/openapi-gen.config.ts";
 
 const spec = new OpenApiGenerator({ config: zodConfig }).generate();

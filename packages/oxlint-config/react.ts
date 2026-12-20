@@ -10,7 +10,6 @@ const reactConfig = defineConfig({
       },
       rules: {
         "react/jsx-filename-extension": "off",
-        "react/react-compiler": "error",
         "react/react-in-jsx-scope": "off",
       },
     },

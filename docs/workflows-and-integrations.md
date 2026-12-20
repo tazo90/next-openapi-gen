@@ -105,8 +105,8 @@ export default defineNuxtConfig({
 ### Astro
 
 ```ts
-import { createAstroOpenApiIntegration } from "next-openapi-gen/astro";
 import { defineConfig } from "astro/config";
+import { createAstroOpenApiIntegration } from "next-openapi-gen/astro";
 
 export default defineConfig({
   integrations: [createAstroOpenApiIntegration()],
@@ -245,8 +245,8 @@ you keep database structure, validation, and generated docs aligned.
 Example:
 
 ```ts
-import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { posts } from "@/db/schema";
+import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 
 export const CreatePostSchema = createInsertSchema(posts, {
   title: (schema) => schema.title.min(5).max(255),
