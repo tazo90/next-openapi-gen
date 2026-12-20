@@ -125,6 +125,8 @@
     "simple-git-hooks": "catalog:",
     "turbo": "catalog:",
     "typescript": "catalog:",
+    "typescript-7.0": "catalog:typescript-native",
+    "typescript-7.1": "catalog:typescript-native",
     "vitest": "catalog:",
     "zod": "catalog:"
   },

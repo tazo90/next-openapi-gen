@@ -81,11 +81,13 @@ Need the full setup flow, config walkthrough, or production notes? See
 [docs/getting-started.md](./docs/getting-started.md).
 
 > [!NOTE]
-> TypeScript 7 ships a faster native CLI and language server, but its stable
-> programmatic API is still in transition. Projects can use TypeScript 7 for
-> `tsc`; `next-openapi-gen` will use the native checker API when it is exposed
-> by the installed package, otherwise it falls back to the bundled TypeScript 6
-> API. TypeScript 5.9 remains the minimum supported compiler for consumers.
+> TypeScript 7 ships a faster native CLI and language server. `next-openapi-gen`
+> uses its native checker API: the stable `typescript/sync` API on TypeScript 7.1
+> and later, and `typescript/unstable/*` on TypeScript 7.0. When the installed
+> package exposes neither, it falls back to the bundled TypeScript 6 API, and
+> when no checker can be loaded it reports a `typescript-checker-unavailable`
+> error diagnostic instead of silently writing a smaller document. TypeScript 5.9
+> remains the minimum supported compiler for consumers.
 
 ### What you get
 
@@ -377,7 +379,7 @@ Version guidance:
 | `authPresets`                         | Override or extend the `@auth` keyword → scheme-name mapping                            |
 | `diagnostics.failOn`                  | CI gate: `"never"` (default), `"warning"`, or `"error"`                                 |
 
-During generation, the CLI prints diagnostics grouped by severity (`error`, `warning`, `info`) and also writes them to `.openapi-gen/manifest.json` in non-production runs. Common codes include `missing-query-params-type`, `multipart-missing-body-schema`, `schema-not-found`, `schema-dir-empty`, `duplicate-schema-name`, `path-param-schema-conflict`, `path-params-mismatch`, `unknown-zod-helper`, `unknown-zod-method`, `unresolved-zod-argument`, `unresolved-zod-reference`, `unsupported-zod-expression`, `unresolved-zod-custom`, `type-resolution-fallback`, `inferred-path-params`, `inferred-query-params`, `inferred-body`, and `missing-response` (an operation with no documented or inferred response gets a `default` response so the document stays valid).
+During generation, the CLI prints diagnostics grouped by severity (`error`, `warning`, `info`) and also writes them to `.openapi-gen/manifest.json` in non-production runs. Common codes include `missing-query-params-type`, `multipart-missing-body-schema`, `schema-not-found`, `schema-dir-empty`, `typescript-checker-unavailable`, `duplicate-schema-name`, `path-param-schema-conflict`, `path-params-mismatch`, `unknown-zod-helper`, `unknown-zod-method`, `unresolved-zod-argument`, `unresolved-zod-reference`, `unsupported-zod-expression`, `unresolved-zod-custom`, `type-resolution-fallback`, `inferred-path-params`, `inferred-query-params`, `inferred-body`, and `missing-response` (an operation with no documented or inferred response gets a `default` response so the document stays valid).
 
 For a fuller setup guide, Pages Router notes, response sets, and route exclusion
 patterns, see [docs/getting-started.md](./docs/getting-started.md). For every

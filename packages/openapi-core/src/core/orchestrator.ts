@@ -16,6 +16,7 @@ import type {
   ResolvedOpenApiConfig,
 } from "../shared/types.js";
 import { FrameworkKind } from "../shared/types.js";
+import { getTypeScriptCheckerDiagnostic } from "../shared/typescript-project.js";
 import type { FrameworkSourceFactory } from "./adapters.js";
 import type { GeneratorHooks } from "./config/types.js";
 import { applyExcludeSchemas, matchExcludePatterns } from "./exclude-schemas.js";
@@ -83,6 +84,11 @@ export function runGenerationOrchestrator({
   profile.buildOperationsMs = routeScanProfile.buildOperationsMs;
   profile.scanRoutesMs =
     profile.scanRouteFilesMs + profile.processRouteFilesMs + profile.buildOperationsMs;
+
+  const typeScriptCheckerDiagnostic = getTypeScriptCheckerDiagnostic(config.apiDir);
+  if (typeScriptCheckerDiagnostic) {
+    diagnostics.add(typeScriptCheckerDiagnostic);
+  }
 
   phaseStartedAt = performance.now();
   document.paths = sortPathDefinitions({

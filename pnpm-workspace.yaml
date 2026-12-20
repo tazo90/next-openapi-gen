@@ -36,7 +36,7 @@ catalog:
   ora: ^10.0.0
   oxfmt: ^0.63.0
   oxlint: ^1.78.0
-  oxlint-tsgolint: ^7.0.2001
+  oxlint-tsgolint: ^7.1.2000
   postcss: ^8.5.26
   postgres: ^3.4.9
   simple-git-hooks: ^2.14.0
@@ -44,7 +44,7 @@ catalog:
   tailwindcss: ^4.3.3
   tsup: ^9.0.0
   turbo: ^2.11.6
-  typescript: 7.0.2
+  typescript: 7.1.2
   vitest: ^4.1.10
   zod: ^4.4.3
   cross-spawn: ^7.0.6
@@ -55,6 +55,10 @@ catalogMode: strict
 catalogs:
   typescript-classic:
     typescript: npm:@typescript/typescript6@6.0.2
+  # Pinned native compiler releases for the TypeScript 7.0 (unstable/*) and 7.1 (stable) API parity tests.
+  typescript-native:
+    typescript-7.0: npm:typescript@7.0.2
+    typescript-7.1: npm:typescript@7.1.2
   nextjs:
     "@next/playwright": 16.4.3
     "@types/react": ^19.2.18

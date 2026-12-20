@@ -1433,17 +1433,25 @@ describe("NativeTypeScriptAdapter", () => {
         path.join(temp.root, "src", "models", "user.ts"),
         "export type User = { id: string };\n",
       );
-      temp.fake.setProject({ baseUrl: ".", paths: { "@/*": ["./src/*"] } });
-      const project = temp.fake.project;
+      // TypeScript 7.1 projects expose the parsed tsconfig instead of `compilerOptions`.
+      const { compilerOptions: _removedIn71, ...projectWithoutCompilerOptions } = temp.fake.project;
+      const project = {
+        ...projectWithoutCompilerOptions,
+        parsedCommandLine: { options: { baseUrl: ".", paths: { "@/*": ["./src/*"] } } },
+      };
       const configuredProjects: string[] = [];
+      const snapshotParams: unknown[] = [];
       class SnapshotFirstAPI {
         close(): void {}
-        createSnapshot(_params?: { openProject?: string }) {
+        createSnapshot(params?: { openProjects?: readonly string[] }) {
+          snapshotParams.push(params);
+          // TypeScript 7.1 ignores the 7.0 `openProject` field, so nothing is loaded without `openProjects`.
+          const openProjects = new Set(params?.openProjects ?? []);
           return {
             dispose() {},
             getConfiguredProject(configFileName: string) {
               configuredProjects.push(configFileName);
-              return project;
+              return openProjects.has(configFileName) ? project : undefined;
             },
             getProject() {
               throw new Error("getProject expects a project id");
@@ -1469,6 +1477,58 @@ describe("NativeTypeScriptAdapter", () => {
         path.join(temp.root, "src", "models", "user.ts"),
       );
       expect(configuredProjects).toEqual([path.join(temp.root, "tsconfig.json")]);
+      expect(snapshotParams).toEqual([{ openProjects: [path.join(temp.root, "tsconfig.json")] }]);
+    });
+
+    it("tells the next snapshot which files were invalidated on TypeScript 7.0 and 7.1", () => {
+      const temp = setupTempProject();
+      temp.fake.setProject({});
+      const project = temp.fake.project;
+      const configPath = path.join(temp.root, "tsconfig.json");
+      const snapshot = {
+        dispose() {},
+        getConfiguredProject: () => project,
+        getProject: () => project,
+        getDefaultProjectForFile: () => project,
+        getProjects: () => [project],
+      };
+      const createParams: unknown[] = [];
+      const updateParams: unknown[] = [];
+      class StableAPI {
+        close(): void {}
+        createSnapshot(params?: unknown) {
+          createParams.push(params);
+          return snapshot;
+        }
+      }
+      class UnstableAPI {
+        close(): void {}
+        updateSnapshot(params?: unknown) {
+          updateParams.push(params);
+          return snapshot;
+        }
+      }
+
+      for (const API of [StableAPI, UnstableAPI]) {
+        const adapter = createNativeTypeScriptAdapter({
+          packagePath: temp.root,
+          runtime: { ...temp.fake.runtime, sync: { ...temp.fake.runtime.sync, API } },
+          version: API === StableAPI ? "7.1.2" : "7.0.2",
+        });
+        adapter.resolveModule("unmapped", temp.routeFile);
+        adapter.invalidate(temp.routeFile);
+        adapter.resolveModule("unmapped", temp.routeFile);
+        adapter.clear();
+      }
+
+      expect(createParams).toEqual([
+        { openProjects: [configPath] },
+        { openProjects: [configPath], fileNotifications: { changed: [temp.routeFile] } },
+      ]);
+      expect(updateParams).toEqual([
+        { openProject: configPath },
+        { openProject: configPath, fileChanges: { changed: [temp.routeFile] } },
+      ]);
     });
 
     it("returns null for unmapped bare specifiers", () => {

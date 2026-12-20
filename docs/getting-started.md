@@ -21,10 +21,14 @@ supported frameworks.
 - Route handlers documented with JSDoc tags when you want explicit metadata
 
 TypeScript 7 can be installed as your project `tsc` for faster builds and
-editor feedback. Because TypeScript 7.0 does not expose the stable JavaScript
-compiler API used by much of the ecosystem, the generator keeps TypeScript 5.9
-through 7 in its support window and automatically falls back to the TypeScript 6
-API package for checker features when a native TypeScript 7 API is unavailable.
+editor feedback. The generator uses the native checker API from TypeScript 7.1's
+stable `typescript/sync` and `typescript/ast` exports, or from
+`typescript/unstable/*` on TypeScript 7.0, keeps TypeScript 5.9 through 7 in its
+support window, and falls back to the TypeScript 6 API package for checker
+features when a native TypeScript 7 API is unavailable. If no checker can be
+loaded at all, generation reports a `typescript-checker-unavailable` error
+diagnostic, so `diagnostics.failOn: "error"` or `--fail-on error` stops the run
+instead of writing an incomplete document.
 
 ## Install
 

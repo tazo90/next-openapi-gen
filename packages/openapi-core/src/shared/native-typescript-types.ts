@@ -7,8 +7,11 @@ export type NativeProject = {
 
 export type NativeProjectApi = {
   checker: NativeCheckerApi;
-  compilerOptions: Record<string, unknown>;
-  configFileName: string;
+  /** TypeScript 7.0. */
+  compilerOptions?: Record<string, unknown>;
+  configFileName?: string;
+  /** TypeScript 7.1+: replaces `compilerOptions`. */
+  parsedCommandLine?: { options?: Record<string, unknown> };
   program: {
     getSourceFile(file: string): NativeNode | undefined;
   };
@@ -102,19 +105,28 @@ export type NativeType = {
   value?: string | number | boolean | bigint;
 };
 
-export type NativeSnapshotParams = {
+type NativeFileChanges = { changed?: string[]; created?: string[]; deleted?: string[] };
+
+/** TypeScript 7.0 `updateSnapshot` parameters. */
+export type NativeUpdateSnapshotParams = {
+  fileChanges?: NativeFileChanges;
   openProject?: string;
-  fileChanges?: { changed?: string[]; created?: string[]; deleted?: string[] };
+};
+
+/** TypeScript 7.1+ `createSnapshot` parameters. */
+export type NativeCreateSnapshotParams = {
+  fileNotifications?: NativeFileChanges;
+  openProjects?: readonly string[];
 };
 
 export type NativeSyncModule = {
   API: new (options?: { cwd?: string }) => {
     close(): void;
     parseConfigFile(file: string): { fileNames: string[]; options: Record<string, unknown> };
-    /** TypeScript 7.1+: `updateSnapshot` now requires a base snapshot. */
-    createSnapshot?(params?: NativeSnapshotParams): NativeSnapshotApi;
+    /** TypeScript 7.1+: creates a fresh snapshot; `updateSnapshot` is private there. */
+    createSnapshot?(params?: NativeCreateSnapshotParams): NativeSnapshotApi;
     /** TypeScript 7.0: creates a fresh snapshot from params alone. */
-    updateSnapshot(params?: NativeSnapshotParams): NativeSnapshotApi;
+    updateSnapshot(params?: NativeUpdateSnapshotParams): NativeSnapshotApi;
   };
   ModifierFlags: Record<string, number | undefined>;
   ObjectFlags: Record<string, number | undefined>;

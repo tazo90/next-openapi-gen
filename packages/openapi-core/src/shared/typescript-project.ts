@@ -9,6 +9,7 @@ import type { Diagnostic } from "./types.js";
 import type { TypeScriptCompilerAdapter } from "./typescript-adapter.js";
 import {
   getBestEffortScriptTarget,
+  getTypeScriptUnavailableMessage,
   isTypeScriptUnavailableError,
   resolveTypeScriptRuntime,
   TypeScriptUnavailableError,
@@ -69,6 +70,30 @@ export function getTypeScriptAdapter(filePath: string): TypeScriptCompilerAdapte
   const classicAdapter = createClassicTypeScriptAdapter(runtime.packagePath, runtime.version);
   adapterCache.set(runtime.packagePath, classicAdapter);
   return classicAdapter;
+}
+
+/**
+ * Returns an error diagnostic when the TypeScript package that `projectDir`
+ * resolves cannot provide checker features. Generation still finishes, but
+ * response inference and checker-backed type resolution are skipped, so the
+ * document silently loses schemas. Reporting it as a diagnostic makes that
+ * visible in the CLI output and lets `diagnostics.failOn` stop the build.
+ */
+export function getTypeScriptCheckerDiagnostic(projectDir: string): Diagnostic | null {
+  const runtime = resolveTypeScriptRuntime(path.join(path.resolve(projectDir), "index.ts"));
+  if (runtime.native || runtime.ts) {
+    return null;
+  }
+
+  return {
+    code: "typescript-checker-unavailable",
+    severity: "error",
+    message: `${getTypeScriptUnavailableMessage(runtime)} Response inference and checker-backed type resolution were skipped, so the generated document is incomplete.`,
+    metadata: {
+      typescriptPath: runtime.packagePath,
+      typescriptVersion: runtime.version,
+    },
+  };
 }
 
 export function getTypeScriptProject(

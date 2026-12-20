@@ -17,6 +17,7 @@ import type {
   NativeProject,
   NativeProjectApi,
   NativeSignature,
+  NativeSnapshotApi,
   NativeSymbol,
   NativeSyncModule,
   NativeType,
@@ -53,6 +54,7 @@ class NativeTypeScriptAdapter implements TypeScriptCompilerAdapter {
   private readonly ast: NativeAstModule;
   private readonly sync: NativeSyncModule;
   private readonly projectCache = new Map<string, NativeProject>();
+  private readonly changedFiles = new Set<string>();
 
   constructor(packagePath: string, runtime: NativeTypeScriptRuntime, version: string) {
     this.packagePath = packagePath;
@@ -72,6 +74,7 @@ class NativeTypeScriptAdapter implements TypeScriptCompilerAdapter {
 
   public invalidate(filePath: string): void {
     const absoluteFilePath = path.resolve(filePath);
+    this.changedFiles.add(absoluteFilePath);
     for (const [cacheKey, cachedProject] of this.projectCache) {
       const configPath = cachedProject.configPath;
       if (
@@ -91,7 +94,7 @@ class NativeTypeScriptAdapter implements TypeScriptCompilerAdapter {
 
     const project = this.getProject(fromFilePath);
     return (
-      resolvePathMappedModule(importPath, fromFilePath, project.project.compilerOptions) ??
+      resolvePathMappedModule(importPath, fromFilePath, getCompilerOptions(project.project)) ??
       resolveNodeModule(importPath, fromFilePath)
     );
   }
@@ -203,6 +206,28 @@ class NativeTypeScriptAdapter implements TypeScriptCompilerAdapter {
       : null;
   }
 
+  /**
+   * TypeScript 7.1 replaced `updateSnapshot({ openProject })` with
+   * `createSnapshot({ openProjects })` and renamed the change list to
+   * `fileNotifications`; TypeScript 7.0 only has the former. Files invalidated
+   * since the last snapshot are passed along so the compiler rereads them.
+   */
+  private createSnapshot(configPath: string): NativeSnapshotApi {
+    const changed = Array.from(this.changedFiles);
+    this.changedFiles.clear();
+    if (this.api.createSnapshot) {
+      return this.api.createSnapshot({
+        openProjects: [configPath],
+        ...(changed.length > 0 ? { fileNotifications: { changed } } : {}),
+      });
+    }
+
+    return this.api.updateSnapshot({
+      openProject: configPath,
+      ...(changed.length > 0 ? { fileChanges: { changed } } : {}),
+    });
+  }
+
   private getProject(filePath: string): NativeProject {
     const absoluteFilePath = path.resolve(filePath);
     const configPath = findTypeScriptConfigFile(absoluteFilePath);
@@ -218,10 +243,7 @@ class NativeTypeScriptAdapter implements TypeScriptCompilerAdapter {
       syntheticConfigRoot = createSyntheticSingleFileProject(absoluteFilePath);
       projectConfigPath = path.join(syntheticConfigRoot, "tsconfig.json");
     }
-    const snapshotParams = { openProject: projectConfigPath };
-    const snapshot = this.api.createSnapshot
-      ? this.api.createSnapshot(snapshotParams)
-      : this.api.updateSnapshot(snapshotParams);
+    const snapshot = this.createSnapshot(projectConfigPath);
     const project =
       (snapshot.getConfiguredProject
         ? snapshot.getConfiguredProject(projectConfigPath)
@@ -896,6 +918,11 @@ function createSyntheticSingleFileProject(filePath: string): string {
     ),
   );
   return root;
+}
+
+/** TypeScript 7.1 exposes the parsed tsconfig; TypeScript 7.0 exposed `compilerOptions`. */
+function getCompilerOptions(project: NativeProjectApi): Record<string, unknown> {
+  return project.parsedCommandLine?.options ?? project.compilerOptions ?? {};
 }
 
 function disposeNativeProject(project: NativeProject): void {
