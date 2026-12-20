@@ -49,11 +49,24 @@ const KNOWN_INVALID: Record<string, string> = {
 
 type FixtureCase = { label: string; fixturePath: string; openapiVersion: FixtureOpenApiVersion };
 
+/**
+ * Fixtures that need a project-local native TypeScript. This sweep generates temp copies
+ * with no `node_modules`, so they fall back to the bundled classic compiler instead;
+ * `typescript-native-parity.test.ts` links each native release and checks the output.
+ */
+const NATIVE_COMPILER_FIXTURES = new Set(["next/app-router/ts-native-parity"]);
+
 function discoverTemplateFixtures(): FixtureCase[] {
   const cases: FixtureCase[] = [];
 
   const walk = (directory: string) => {
     const templatesDir = path.join(directory, "templates");
+
+    if (
+      NATIVE_COMPILER_FIXTURES.has(path.relative(fixturesRoot, directory).split(path.sep).join("/"))
+    ) {
+      return;
+    }
 
     if (fs.existsSync(templatesDir)) {
       for (const fileName of fs.readdirSync(templatesDir).toSorted()) {
