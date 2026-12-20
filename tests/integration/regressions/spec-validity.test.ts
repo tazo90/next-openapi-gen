@@ -24,8 +24,6 @@ import {
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 const fixturesRoot = getProjectFixturePath();
 
-const RESPONSES_EMPTY =
-  "operations with no annotated or inferred response emit `responses: {}` (summary 2.1)";
 const REQUIRED_EMPTY_30 =
   "drizzle-zod `createInsertSchema` with every field refined to `.optional()` emits `required: []`, which OpenAPI 3.0 forbids (minItems 1)";
 const GENERIC_COMPONENT_NAME =
@@ -34,12 +32,6 @@ const GENERIC_COMPONENT_NAME =
 const KNOWN_INVALID: Record<string, string> = {
   "fixture:next/app-router/drizzle-zod-flow@3.0": REQUIRED_EMPTY_30,
   "fixture:next/app-router/drizzle-zod-flow-at-scale@3.0": REQUIRED_EMPTY_30,
-  "fixture:next/app-router/ignore-routes@3.0": RESPONSES_EMPTY,
-  "fixture:next/app-router/ignore-routes@3.1": RESPONSES_EMPTY,
-  "fixture:next/app-router/ignore-routes@3.2": RESPONSES_EMPTY,
-  "fixture:next/app-router/ignore-routes-at-scale@3.0": RESPONSES_EMPTY,
-  "fixture:next/app-router/ignore-routes-at-scale@3.1": RESPONSES_EMPTY,
-  "fixture:next/app-router/ignore-routes-at-scale@3.2": RESPONSES_EMPTY,
   "fixture:next/app-router/mixed-schemas@3.0": GENERIC_COMPONENT_NAME,
   "fixture:next/app-router/mixed-schemas@3.1": GENERIC_COMPONENT_NAME,
   "fixture:next/app-router/mixed-schemas@3.2": GENERIC_COMPONENT_NAME,

@@ -32,9 +32,7 @@ const KNOWN_INVALID: Record<string, Partial<Record<FixtureOpenApiVersion, string
   "/generic": ALL_VERSIONS(
     "generic TS types become component keys like `Page<Person>` instead of a sanitized name (internals #9)",
   ),
-  "/handler-only": ALL_VERSIONS(
-    "operations with no annotated or inferred response emit `responses: {}` (summary 2.1)",
-  ),
+  "/handler-only": {},
   "/null-union": {
     "3.0":
       'OpenAPI 3.0 output keeps `type: "null"` for `z.union([a, b, z.null()])` and `z.null()` (summary 1.13)',

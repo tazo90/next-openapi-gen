@@ -1,0 +1,21 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Hono Handler Inference",
+    "version": "1.0.0",
+    "description": "Handler-only routes without JSDoc"
+  },
+  "framework": {
+    "kind": "hono",
+    "modulePath": "./src/index.ts"
+  },
+  "apiDir": "./src",
+  "schemaDir": "./src/schemas",
+  "schemaType": "zod",
+  "docsUrl": "api-docs",
+  "ui": "none",
+  "outputDir": "./public",
+  "outputFile": "openapi.json",
+  "includeOpenApiRoutes": false,
+  "debug": false
+}

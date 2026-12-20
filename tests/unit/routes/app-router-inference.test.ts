@@ -148,6 +148,29 @@ describe("inferResponseTypeFromHandler", () => {
     ).toBe("User[]");
   });
 
+  it("reads the return annotation of a wrapped or satisfies-checked arrow handler", () => {
+    const getDeclarator = (source: string) => {
+      const declaration = getExportedHandler(source);
+      return t.isVariableDeclaration(declaration)
+        ? (declaration.declarations[0] ?? declaration)
+        : declaration;
+    };
+    expect(
+      inferResponseTypeFromHandler(
+        getDeclarator(
+          "export const GET = withAuth(async (): Promise<NextResponse<User>> => null as any);",
+        ),
+      ),
+    ).toBe("User");
+    expect(
+      inferResponseTypeFromHandler(
+        getDeclarator(
+          "export const GET = (async (): Promise<NextResponse<User>> => null as any) satisfies Handler;",
+        ),
+      ),
+    ).toBe("User");
+  });
+
   it("returns an empty string without a return annotation", () => {
     expect(
       inferResponseTypeFromHandler(

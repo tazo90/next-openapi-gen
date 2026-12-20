@@ -252,6 +252,44 @@ export async function GET(flag: boolean) {
     ]);
   });
 
+  it("infers wrapped, satisfies-checked, and concise arrow handlers", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "nxog-response-handler-shapes-"));
+    roots.push(root);
+
+    const routeFile = path.join(root, "route.ts");
+    fs.writeFileSync(
+      routeFile,
+      `type Handler = (request: Request) => Promise<Response> | Response;
+declare function withAuth(handler: Handler, options?: { scope: string }): Handler;
+declare const handler: Handler;
+
+export const GET = () => Response.json({ ok: true });
+
+export const POST = withAuth(async () => {
+  return Response.json({ id: "1" }, { status: 201 });
+}, { scope: "write" });
+
+export const PUT = (async () => Response.json({ updated: true }, { status: 202 })) satisfies Handler;
+
+export const PATCH = withAuth(handler);
+`,
+    );
+
+    const results = inferResponsesForExports(routeFile, ["GET", "POST", "PUT", "PATCH"]);
+
+    expect(results.get("GET")?.responses).toEqual([
+      expect.objectContaining({
+        statusCode: "200",
+        schema: expect.objectContaining({ properties: { ok: { type: "boolean" } } }),
+      }),
+    ]);
+    expect(results.get("POST")?.responses).toEqual([
+      expect.objectContaining({ statusCode: "201" }),
+    ]);
+    expect(results.get("PUT")?.responses).toEqual([expect.objectContaining({ statusCode: "202" })]);
+    expect(results.get("PATCH")?.responses).toEqual([]);
+  });
+
   it("reuses cached inference when inferResponsesForExports is called repeatedly", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "nxog-response-cache-"));
     roots.push(root);
