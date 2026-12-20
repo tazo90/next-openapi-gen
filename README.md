@@ -210,6 +210,41 @@ export const ProductSchema = z.object({
 - Schema files run at generation time, so keep them free of side effects such as database connections. A file that throws, a schema that only implements Standard Schema validation (such as Zod 3), and an output a library cannot express (such as a Zod `.transform()`) each produce a warning; for the last one the input schema is used instead.
 - Names that no Standard Schema export owns fall through to the next `schemaType`, so it combines with `typescript` or `zod`.
 
+### Merge a spec from another generator (oRPC)
+
+`schemaFiles` also merges `paths`, `webhooks`, and `tags`, so the routes another generator owns can live in the same document. For oRPC, write `@orpc/openapi`'s output to a JSON file, add the handler prefix to its paths, and list the file:
+
+```ts
+// scripts/orpc-openapi.mts — run before `openapi-gen generate`
+import { mkdir, writeFile } from "node:fs/promises";
+
+import { OpenAPIGenerator } from "@orpc/openapi";
+import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
+
+import { router } from "../src/orpc/router";
+
+const generator = new OpenAPIGenerator({ schemaConverters: [new ZodToJsonSchemaConverter()] });
+const { paths = {}, components, tags } = await generator.generate(router);
+
+// The oRPC handler is mounted at /api/rpc. Generated paths are relative to /api.
+const prefixed = Object.fromEntries(Object.entries(paths).map(([key, item]) => [`/rpc${key}`, item]));
+
+await mkdir("openapi", { recursive: true });
+await writeFile("openapi/orpc.json", JSON.stringify({ paths: prefixed, components, tags }, null, 2));
+```
+
+```ts
+// openapi-gen.config.ts
+export default defineConfig({
+  // ...
+  schemaFiles: ["./openapi/orpc.json"],
+  // The catch-all route that serves oRPC is described by the fragment already.
+  ignoreRoutes: ["/rpc/*"],
+});
+```
+
+Write only `paths`, `components`, and `tags`. Top-level fields such as `info` and `servers` from a fragment would override or add to your own. See [docs/workflows-and-integrations.md](./docs/workflows-and-integrations.md#merge-a-spec-from-another-generator) for the merge rules.
+
 ### Add OpenAPI metadata directly in Zod schemas
 
 Use `.describe()` for a quick description, or Zod v4's `.meta()` to attach `description`, `examples`, `example`, `deprecated`, `title`, and custom `x-*` extensions without any JSDoc:
@@ -342,7 +377,7 @@ Version guidance:
 | `authPresets`                         | Override or extend the `@auth` keyword → scheme-name mapping                            |
 | `diagnostics.failOn`                  | CI gate: `"never"` (default), `"warning"`, or `"error"`                                 |
 
-During generation, the CLI prints diagnostics grouped by severity (`error`, `warning`, `info`) and also writes them to `.openapi-gen/manifest.json` in non-production runs. Common codes include `missing-query-params-type`, `multipart-missing-body-schema`, `schema-not-found`, `schema-dir-empty`, `duplicate-schema-name`, `path-param-schema-conflict`, `path-params-mismatch`, `unknown-zod-helper`, `unknown-zod-method`, `unresolved-zod-argument`, `unresolved-zod-reference`, `type-resolution-fallback`, `inferred-path-params`, `inferred-query-params`, and `inferred-body`.
+During generation, the CLI prints diagnostics grouped by severity (`error`, `warning`, `info`) and also writes them to `.openapi-gen/manifest.json` in non-production runs. Common codes include `missing-query-params-type`, `multipart-missing-body-schema`, `schema-not-found`, `schema-dir-empty`, `duplicate-schema-name`, `path-param-schema-conflict`, `path-params-mismatch`, `unknown-zod-helper`, `unknown-zod-method`, `unresolved-zod-argument`, `unresolved-zod-reference`, `unsupported-zod-expression`, `unresolved-zod-custom`, `type-resolution-fallback`, `inferred-path-params`, `inferred-query-params`, and `inferred-body`.
 
 For a fuller setup guide, Pages Router notes, response sets, and route exclusion
 patterns, see [docs/getting-started.md](./docs/getting-started.md). For every

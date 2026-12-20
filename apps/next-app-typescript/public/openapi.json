@@ -1528,7 +1528,6 @@
               "json",
               "parquet"
             ],
-            "description": "-override { \"format\": \"email\", \"maxLength\": 320 }",
             "nullable": false
           },
           "notify": {
@@ -3076,8 +3075,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string",
-            "description": "-override { \"format\": \"email\", \"maxLength\": 320 }"
+            "type": "string"
           },
           "customerEmail": {
             "type": "string",
@@ -3143,8 +3141,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string",
-            "description": "-override { \"format\": \"email\", \"maxLength\": 320 }"
+            "type": "string"
           },
           "customerEmail": {
             "type": "string",
@@ -3269,8 +3266,7 @@
               "type": "object",
               "properties": {
                 "id": {
-                  "type": "string",
-                  "description": "-override { \"format\": \"email\", \"maxLength\": 320 }"
+                  "type": "string"
                 },
                 "customerEmail": {
                   "type": "string",
@@ -6744,8 +6740,12 @@
         "parameters": [],
         "security": [
           {
-            "BearerAuth, ApiKeyAuth": [
-              "read"
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": [
+              "read:reports",
+              "write:reports"
             ]
           }
         ],
@@ -6816,8 +6816,11 @@
         "parameters": [],
         "security": [
           {
-            "BearerAuth, ApiKeyAuth": [
-              "write"
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": [
+              "write:reports"
             ]
           }
         ],
@@ -6879,7 +6882,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -7102,7 +7105,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -7325,7 +7328,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -7833,7 +7836,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -8056,7 +8059,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -8279,7 +8282,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -8502,7 +8505,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -8725,7 +8728,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -9000,7 +9003,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -9264,7 +9267,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -9522,7 +9525,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -9828,7 +9831,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -10051,7 +10054,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -10274,7 +10277,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -10870,7 +10873,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -11170,7 +11173,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -11517,7 +11520,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -11786,7 +11789,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -12113,7 +12116,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -12336,7 +12339,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -12695,7 +12698,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -12918,7 +12921,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -13187,7 +13190,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -13495,7 +13498,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -13718,7 +13721,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",

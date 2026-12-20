@@ -6,6 +6,7 @@ import * as t from "@babel/types";
 
 import { traverse } from "../../shared/babel-traverse.js";
 import { IGNORED_SOURCE_DIRECTORIES } from "../../shared/ignored-directories.js";
+import { isZodBindingName, type ZodLocalNames } from "./compat.js";
 import { processImports } from "./import-processor.js";
 
 type FileAccess = {
@@ -81,18 +82,22 @@ export function collectImportMetadata(ast: t.File): {
   importedModules: Record<string, string>;
   drizzleZodImports: Set<string>;
   zodLocalName: string;
+  zodLocalNames: string[];
   zodImportSource?: string;
 } {
-  const { importedModules, drizzleZodImports, zodLocalName, zodImportSource } = processImports(ast);
+  const { importedModules, drizzleZodImports, zodLocalName, zodLocalNames, zodImportSource } =
+    processImports(ast);
   const metadata: {
     importedModules: Record<string, string>;
     drizzleZodImports: Set<string>;
     zodLocalName: string;
+    zodLocalNames: string[];
     zodImportSource?: string;
   } = {
     importedModules,
     drizzleZodImports: new Set(drizzleZodImports),
     zodLocalName,
+    zodLocalNames,
   };
   if (zodImportSource) {
     metadata.zodImportSource = zodImportSource;
@@ -106,7 +111,7 @@ const ZOD_RUNTIME_METHODS = new Set(["parse", "safeParse", "parseAsync", "safePa
 export function isZodSchemaNode(
   node: t.Node,
   drizzleZodImports: Set<string>,
-  zodLocalName: string = "z",
+  zodLocalName: ZodLocalNames = "z",
 ): boolean {
   if (t.isCallExpression(node)) {
     if (
@@ -124,7 +129,7 @@ export function isZodSchemaNode(
     if (
       t.isMemberExpression(node.callee) &&
       t.isIdentifier(node.callee.object) &&
-      (node.callee.object.name === "z" || node.callee.object.name === zodLocalName)
+      isZodBindingName(node.callee.object.name, zodLocalName)
     ) {
       return true;
     }

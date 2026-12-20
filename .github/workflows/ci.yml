@@ -35,7 +35,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 11.9.0
+          version: 12.27.0
           run_install: false
 
       - name: Setup Node.js
@@ -74,7 +74,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 11.9.0
+          version: 12.27.0
           run_install: false
 
       - name: Setup Node.js
@@ -90,6 +90,14 @@ jobs:
       - name: Build workspace
         run: pnpm exec turbo run build --filter='./packages/*'
 
+      - name: Check committed sample-app specs are current
+        run: |
+          pnpm generate:apps
+          if ! git diff --exit-code --stat -- 'apps/*/public'; then
+            echo "::error::Sample-app specs are out of date. Run 'pnpm generate:apps' and commit apps/*/public."
+            exit 1
+          fi
+
   unit:
     name: Unit Tests
     runs-on: ubuntu-latest
@@ -101,7 +109,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 11.9.0
+          version: 12.27.0
           run_install: false
 
       - name: Setup Node.js
@@ -153,7 +161,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 11.9.0
+          version: 12.27.0
           run_install: false
 
       - name: Setup Node.js
@@ -344,7 +352,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 11.9.0
+          version: 12.27.0
           run_install: false
 
       - name: Setup Node.js
@@ -392,7 +400,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 11.9.0
+          version: 12.27.0
           run_install: false
 
       - name: Setup Node.js
@@ -419,7 +427,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 11.9.0
+          version: 12.27.0
           run_install: false
 
       - name: Setup Node.js
@@ -456,7 +464,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 11.9.0
+          version: 12.27.0
           run_install: false
 
       - name: Setup Node.js
@@ -560,7 +568,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 11.9.0
+          version: 12.27.0
           run_install: false
 
       - name: Setup Node.js
