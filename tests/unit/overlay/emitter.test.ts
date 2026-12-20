@@ -163,13 +163,14 @@ actions:
     }
   });
 
-  it("writes $self and merged reusable actions for Overlay 1.2 generate", async () => {
+  it("keeps the source $self and merges reusable actions for Overlay 1.2 generate", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "nxog-overlay-12-"));
     try {
       fs.mkdirSync(path.join(root, "overlays"), { recursive: true });
       fs.writeFileSync(
         path.join(root, "overlays", "first.yaml"),
         `overlay: 1.2.0
+$self: https://example.com/overlays/public.overlay.yaml
 info:
   title: Generated
   version: 1.0.0
@@ -210,7 +211,8 @@ actions:
 
       const generated = fs.readFileSync(path.join(root, "public", "overlay.yaml"), "utf8");
       expect(generated).toContain("overlay: 1.2.0");
-      expect(generated).toContain("$self:");
+      expect(generated).toContain("$self: https://example.com/overlays/public.overlay.yaml");
+      expect(generated).not.toContain("file://");
       expect(generated).toContain("updateTitle:");
       expect(generated).toContain("updateDescription:");
     } finally {
