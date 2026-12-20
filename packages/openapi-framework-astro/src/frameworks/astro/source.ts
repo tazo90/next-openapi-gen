@@ -9,6 +9,7 @@ export function createAstroFrameworkSource(
   return new GenericRouteSource(
     config,
     {
+      pathConvention: "astro",
       ignoreExportNames: ["prerender"],
       httpExports: ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
     },
