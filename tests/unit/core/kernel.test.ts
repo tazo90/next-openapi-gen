@@ -6,10 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { writeDocumentArtifact } from "@workspace/openapi-core/core/artifact-writer.js";
 import { loadYamlOrJson } from "@workspace/openapi-core/core/document-io.js";
-import {
-  relativizeDocumentUri,
-  resolveDocumentSelf,
-} from "@workspace/openapi-core/core/document-uri.js";
+import { relativizeDocumentUri } from "@workspace/openapi-core/core/document-uri.js";
 import { expandFileGlobs } from "@workspace/openapi-core/core/file-globs.js";
 import { buildGenerationIR } from "@workspace/openapi-core/core/generation-ir.js";
 
@@ -95,10 +92,6 @@ describe("generation kernel", () => {
           path.join(root, "overlays", "public.overlay.yaml"),
         ),
       ).toBe("../overlays/public.overlay.yaml");
-      expect(resolveDocumentSelf(undefined, path.join(root, "arazzo.yaml"))).toMatch(/^file:/);
-      expect(
-        resolveDocumentSelf("https://api.example/openapi.json", path.join(root, "arazzo.yaml")),
-      ).toBe("https://api.example/openapi.json");
       expect(expandFileGlobs([path.join(root, "overlays", "public.overlay.yaml")], root)).toEqual([
         path.join(root, "overlays", "public.overlay.yaml"),
       ]);

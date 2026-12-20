@@ -3988,12 +3988,20 @@
             "description": "The profile image"
           },
           "avatar": {
-            "$ref": "#/components/schemas/Image",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Image"
+              }
+            ],
             "description": "The avatar image",
             "nullable": true
           },
           "banner": {
-            "$ref": "#/components/schemas/Image",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Image"
+              }
+            ],
             "description": "The banner image",
             "nullable": true
           }
@@ -4476,7 +4484,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -4699,7 +4707,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -4922,7 +4930,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -5186,7 +5194,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -5409,7 +5417,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -5632,7 +5640,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -5930,7 +5938,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -6153,7 +6161,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -6373,7 +6381,7 @@
           {
             "in": "query",
             "name": "count",
-            "required": true,
+            "required": false,
             "schema": {
               "default": 10,
               "type": "integer",
@@ -6399,7 +6407,7 @@
               "type": "string",
               "format": "date-time"
             },
-            "example": "example"
+            "example": "2023-01-01T00:00:00Z"
           }
         ],
         "requestBody": {
@@ -6447,7 +6455,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -6670,7 +6678,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -6893,7 +6901,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -7116,7 +7124,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -7339,7 +7347,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -7562,7 +7570,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -7785,7 +7793,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -8008,7 +8016,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -8345,7 +8353,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -8614,7 +8622,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -8837,7 +8845,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -9060,7 +9068,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -9358,7 +9366,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -9581,7 +9589,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -9850,7 +9858,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -10264,7 +10272,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",
@@ -10487,7 +10495,7 @@
             "schema": {
               "type": "string"
             },
-            "example": 1
+            "example": "1"
           },
           {
             "in": "query",

@@ -319,7 +319,6 @@ describe("ZodSchemaConverter helper seams", () => {
         getFirstInitializer('z.custom().describe("Documented")') as t.CallExpression,
       ),
     ).toEqual({
-      type: "string",
       description: "Documented",
     });
     expect(

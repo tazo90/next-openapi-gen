@@ -300,23 +300,16 @@ describe("Zod node helpers", () => {
     });
     expect(
       processZodPrimitiveNode(getFirstInitializer("z.custom<User>()") as t.CallExpression, context),
-    ).toEqual({
-      type: "string",
-    });
+    ).toEqual({});
     expect(
       processZodPrimitiveNode(getFirstInitializer("z.custom()") as t.CallExpression, context),
-    ).toEqual({
-      type: "string",
-    });
+    ).toEqual({});
     expect(
       processZodPrimitiveNode(
         getFirstInitializer("z.custom(() => true)") as t.CallExpression,
         context,
       ),
-    ).toEqual({
-      type: "object",
-      additionalProperties: true,
-    });
+    ).toEqual({});
     expect(
       processZodPrimitiveNode(getFirstInitializer("z.never()") as t.CallExpression, context),
     ).toEqual({

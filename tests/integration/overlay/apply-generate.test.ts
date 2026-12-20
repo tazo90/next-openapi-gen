@@ -217,7 +217,7 @@ export async function POST() {}
       expect(spec.paths).toHaveProperty("/orders");
       expect(spec.paths).not.toHaveProperty("/webhooks/payment");
       expect(overlay).toContain("overlay: 1.2.0");
-      expect(overlay).toContain("$self:");
+      expect(overlay).not.toContain("$self:");
       expect(overlay).toContain("updateDescription:");
       expect(result.artifacts.map((artifact) => artifact.kind)).toEqual(
         expect.arrayContaining(["spec", "overlay"]),

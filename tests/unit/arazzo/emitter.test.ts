@@ -112,6 +112,39 @@ workflows: []
     }
   });
 
+  it("keeps an explicit $self from the source and never writes a file URL", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "nxog-arazzo-self-"));
+    try {
+      fs.mkdirSync(path.join(root, "arazzo"), { recursive: true });
+      const workflow = (self: string) => `arazzo: 1.1.0
+${self}info:
+  title: Purchase
+  version: 1.0.0
+workflows:
+  - workflowId: purchaseOrder
+    steps:
+      - stepId: list
+        operationId: getOrdersList
+`;
+      const emitWith = async (self: string) => {
+        fs.writeFileSync(path.join(root, "arazzo", "purchase.yaml"), workflow(self));
+        await createArazzoEmitter().emit(
+          createEmitterContext(root, { version: "1.1.0", files: ["./arazzo/**/*.yaml"] }),
+        );
+        return fs.readFileSync(path.join(root, "public", "arazzo.yaml"), "utf8");
+      };
+
+      const withSelf = await emitWith("$self: https://example.com/arazzo.yaml\n");
+      expect(withSelf).toContain("$self: https://example.com/arazzo.yaml");
+
+      const withoutSelf = await emitWith("");
+      expect(withoutSelf).not.toContain("$self:");
+      expect(withoutSelf).not.toContain("file://");
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("rejects files that are not Arazzo documents", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "nxog-arazzo-invalid-"));
     try {

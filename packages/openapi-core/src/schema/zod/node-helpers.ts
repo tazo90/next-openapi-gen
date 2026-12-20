@@ -1,6 +1,7 @@
 import * as t from "@babel/types";
 
 import type { Diagnostic, OpenApiSchema } from "../../shared/types.js";
+import { isZodBindingName, type ZodLocalNames } from "./compat.js";
 import { applyNullableWrapper } from "./nullability.js";
 import { applyZodStringFormat } from "./string-formats.js";
 
@@ -33,8 +34,8 @@ export type PrimitiveHelperContext = {
   /** The converted schema a `#/components/schemas/<name>` reference points to. */
   getComponentSchema?: (componentName: string) => OpenApiSchema | null;
   addDiagnostic?: (diagnostic: Diagnostic) => void;
-  /** The name of the local zod import binding — defaults to `"z"`. */
-  zodLocalName?: string;
+  /** The local Zod namespace binding(s) of the current file — defaults to `"z"`. */
+  zodLocalName?: ZodLocalNames;
 };
 
 function isProcessableZodNode(
@@ -350,7 +351,11 @@ export function processZodIntersection(
   };
 }
 
-function isZodHelperCall(node: t.Node, helperName: string, zodLocalName: string = "z"): boolean {
+function isZodHelperCall(
+  node: t.Node,
+  helperName: string,
+  zodLocalName: ZodLocalNames = "z",
+): boolean {
   return (
     t.isCallExpression(node) &&
     t.isMemberExpression(node.callee) &&
@@ -361,17 +366,20 @@ function isZodHelperCall(node: t.Node, helperName: string, zodLocalName: string 
   );
 }
 
-export function isUndefinedBranchNode(node: t.Node, zodLocalName: string = "z"): boolean {
+export function isUndefinedBranchNode(node: t.Node, zodLocalName: ZodLocalNames = "z"): boolean {
   return (
     isZodHelperCall(node, "undefined", zodLocalName) || isZodHelperCall(node, "void", zodLocalName)
   );
 }
 
-export function isNullBranchNode(node: t.Node, zodLocalName: string = "z"): boolean {
+export function isNullBranchNode(node: t.Node, zodLocalName: ZodLocalNames = "z"): boolean {
   return isZodHelperCall(node, "null", zodLocalName);
 }
 
-export function isOptionalUnionCall(node: t.CallExpression, zodLocalName: string = "z"): boolean {
+export function isOptionalUnionCall(
+  node: t.CallExpression,
+  zodLocalName: ZodLocalNames = "z",
+): boolean {
   if (!isZodHelperCall(node, "union", zodLocalName) || node.arguments.length === 0) {
     return false;
   }
@@ -476,14 +484,14 @@ export function processZodUnion(
 
 export { applyNullableWrapper };
 
-function isZodLocalBinding(name: string, zodLocalName: string = "z"): boolean {
-  return name === "z" || name === zodLocalName;
+function isZodLocalBinding(name: string, zodLocalName: ZodLocalNames = "z"): boolean {
+  return isZodBindingName(name, zodLocalName);
 }
 
 function isZodFunctionalWrapper(
   node: t.CallExpression,
   methodName: "optional" | "exactOptional" | "nullable" | "nullish",
-  zodLocalName: string = "z",
+  zodLocalName: ZodLocalNames = "z",
 ): boolean {
   if (!t.isMemberExpression(node.callee) || !t.isIdentifier(node.callee.property)) {
     return false;
@@ -517,7 +525,10 @@ export function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export function hasOptionalMethod(node: t.CallExpression, zodLocalName: string = "z"): boolean {
+export function hasOptionalMethod(
+  node: t.CallExpression,
+  zodLocalName: ZodLocalNames = "z",
+): boolean {
   if (!t.isCallExpression(node)) {
     return false;
   }
@@ -549,7 +560,7 @@ export function hasOptionalMethod(node: t.CallExpression, zodLocalName: string =
   return false;
 }
 
-export function isOptionalCall(node: t.CallExpression, zodLocalName: string = "z"): boolean {
+export function isOptionalCall(node: t.CallExpression, zodLocalName: ZodLocalNames = "z"): boolean {
   if (
     isZodFunctionalWrapper(node, "optional", zodLocalName) ||
     isZodFunctionalWrapper(node, "exactOptional", zodLocalName)
@@ -577,7 +588,10 @@ export function isOptionalCall(node: t.CallExpression, zodLocalName: string = "z
   return false;
 }
 
-function getZodCalleePath(node: t.CallExpression, zodLocalName: string = "z"): string[] | null {
+function getZodCalleePath(
+  node: t.CallExpression,
+  zodLocalName: ZodLocalNames = "z",
+): string[] | null {
   if (!t.isMemberExpression(node.callee) || !t.isIdentifier(node.callee.property)) {
     return null;
   }
@@ -594,7 +608,7 @@ function getZodCalleePath(node: t.CallExpression, zodLocalName: string = "z"): s
     currentObject = currentObject.object;
   }
 
-  if (!t.isIdentifier(currentObject, { name: zodLocalName })) {
+  if (!t.isIdentifier(currentObject) || !isZodBindingName(currentObject.name, zodLocalName)) {
     return null;
   }
 
@@ -734,10 +748,6 @@ export function processZodPrimitiveNode(
       const firstArg = node.arguments[0];
       if (firstArg && t.isIdentifier(firstArg)) {
         switch (firstArg.name) {
-          case "File":
-          case "Blob":
-            schema = applyZodStringFormat({ type: "string" }, "binary");
-            break;
           case "Date":
             schema = { type: "string", format: "date-time" };
             break;
@@ -747,7 +757,9 @@ export function processZodPrimitiveNode(
             schema = { type: "string" };
             break;
           default:
-            schema = {};
+            schema = BINARY_CUSTOM_TYPES.has(firstArg.name)
+              ? applyZodStringFormat({ type: "string" }, "binary")
+              : {};
         }
       } else {
         schema = {};
@@ -944,25 +956,7 @@ export function processZodPrimitiveNode(
       schema = processZodTemplateLiteral(node, context);
       break;
     case "custom":
-      if (node.typeParameters && node.typeParameters.params.length > 0) {
-        const typeParam = node.typeParameters.params[0];
-        if (
-          t.isTSTypeReference(typeParam) &&
-          t.isIdentifier(typeParam.typeName) &&
-          BINARY_CUSTOM_TYPES.has(typeParam.typeName.name)
-        ) {
-          schema = applyZodStringFormat({ type: "string" }, "binary");
-        } else {
-          schema = { type: "string" };
-        }
-      } else if (node.arguments.length > 0 && t.isArrowFunctionExpression(node.arguments[0])) {
-        schema = {
-          type: "object",
-          additionalProperties: true,
-        };
-      } else {
-        schema = { type: "string" };
-      }
+      schema = processZodCustom(node, context);
       break;
     default:
       schema = { type: "string" };
@@ -975,6 +969,68 @@ export function processZodPrimitiveNode(
   }
 
   return schema;
+}
+
+const CUSTOM_KEYWORD_TYPES: Partial<Record<t.TSType["type"], OpenApiSchema>> = {
+  TSStringKeyword: { type: "string" },
+  TSNumberKeyword: { type: "number" },
+  TSBooleanKeyword: { type: "boolean" },
+  TSBigIntKeyword: { type: "integer", format: "int64" },
+  TSAnyKeyword: {},
+  TSUnknownKeyword: {},
+};
+
+/**
+ * `z.custom<T>(check)` carries no runtime shape. Map binary types and primitive keywords;
+ * anything else becomes `{}` with a diagnostic instead of a guessed type.
+ */
+function processZodCustom(node: t.CallExpression, context: PrimitiveHelperContext): OpenApiSchema {
+  const typeParam = node.typeParameters?.params[0];
+  if (typeParam) {
+    if (
+      t.isTSTypeReference(typeParam) &&
+      t.isIdentifier(typeParam.typeName) &&
+      BINARY_CUSTOM_TYPES.has(typeParam.typeName.name)
+    ) {
+      return applyZodStringFormat({ type: "string" }, "binary");
+    }
+    const keywordSchema = CUSTOM_KEYWORD_TYPES[typeParam.type];
+    if (keywordSchema) {
+      return { ...keywordSchema };
+    }
+  }
+
+  const typeName = typeParam ? describeTypeNode(typeParam) : undefined;
+  context.addDiagnostic?.({
+    code: "unresolved-zod-custom",
+    severity: "warning",
+    message: typeName
+      ? `z.custom<${typeName}>() has no runtime shape; emitted an unconstrained schema ({}).`
+      : "z.custom() has no runtime shape; emitted an unconstrained schema ({}).",
+    metadata: {
+      ...(typeName ? { name: typeName } : {}),
+      ...(node.loc ? { line: node.loc.start.line } : {}),
+      suggestedFix:
+        "Add .meta({ type: ... }) or .describe(...) to document the value, or use a concrete Zod schema.",
+    },
+  });
+  return {};
+}
+
+function describeTypeNode(node: t.TSType): string {
+  if (t.isTSTypeReference(node)) {
+    return describeEntityName(node.typeName);
+  }
+  return node.type
+    .replace(/^TS/, "")
+    .replace(/Keyword$|Type$/, "")
+    .toLowerCase();
+}
+
+function describeEntityName(name: t.TSEntityName): string {
+  if (t.isIdentifier(name)) return name.name;
+  if (t.isTSQualifiedName(name)) return `${describeEntityName(name.left)}.${name.right.name}`;
+  return "this";
 }
 
 function processZodTemplateLiteral(

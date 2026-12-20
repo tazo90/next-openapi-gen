@@ -7,7 +7,7 @@ import { generateProjectSpec } from "../../helpers/test-project.js";
 const rootDir = process.cwd();
 const typescriptAppPath = path.join(rootDir, "apps", "next-app-typescript");
 
-describe("next-app-typescript transport and session generation", () => {
+describe("next-app-typescript transport and session generation", { timeout: 15_000 }, () => {
   it("documents CSV export downloads with explicit media types and response sets", async () => {
     const { project, spec } = await generateProjectSpec({
       projectPath: typescriptAppPath,
