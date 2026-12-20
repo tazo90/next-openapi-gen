@@ -264,6 +264,9 @@ catalogs:
     fs-extra:
       specifier: ^11.4.1
       version: 11.4.1
+    jiti:
+      specifier: ^2.7.0
+      version: 2.7.0
     js-yaml:
       specifier: ^5.3.0
       version: 5.3.0
@@ -1189,6 +1192,9 @@ importers:
       fs-extra:
         specifier: 'catalog:'
         version: 11.4.1
+      jiti:
+        specifier: 'catalog:'
+        version: 2.7.0
       js-yaml:
         specifier: 'catalog:'
         version: 5.3.0
@@ -1354,6 +1360,9 @@ importers:
       fs-extra:
         specifier: 'catalog:'
         version: 11.4.1
+      jiti:
+        specifier: 'catalog:'
+        version: 2.7.0
       js-yaml:
         specifier: 'catalog:'
         version: 5.3.0
