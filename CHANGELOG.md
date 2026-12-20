@@ -1,3 +1,38 @@
+# [1.12.0](https://github.com/tazo90/next-openapi-gen/compare/v1.11.0...v1.12.0) (2026-12-21)
+
+### ✅ Tests
+
+* compare Zod conversion against z.toJSONSchema ([#274](https://github.com/tazo90/next-openapi-gen/issues/274)) ([d81c2c0](https://github.com/tazo90/next-openapi-gen/commit/d81c2c0aa41c493d3e446006033604b3f221a6ea))
+* validate every generated spec against the official OpenAPI schema ([#263](https://github.com/tazo90/next-openapi-gen/issues/263)) ([73a68d0](https://github.com/tazo90/next-openapi-gen/commit/73a68d0a38bb607c14a2d0d37fd3db9c93d47c6a))
+
+### ✨ Features
+
+* **schema:** document any Standard JSON Schema library ([#284](https://github.com/tazo90/next-openapi-gen/issues/284)) ([d9d316f](https://github.com/tazo90/next-openapi-gen/commit/d9d316f1ba3bf12035d7e0554cbc292e7e055f4f))
+
+### 🐛 Bug Fixes
+
+* **arazzo,overlay:** stop writing a machine path into $self; sync sample specs ([#291](https://github.com/tazo90/next-openapi-gen/issues/291)) ([c1cd176](https://github.com/tazo90/next-openapi-gen/commit/c1cd17679dc29d17e505ac211fd9a16f0b77e948))
+* **cache:** fingerprint every file a run reads and rewrite edited outputs ([#265](https://github.com/tazo90/next-openapi-gen/issues/265)) ([4d8e01a](https://github.com/tazo90/next-openapi-gen/commit/4d8e01aee4494fb8728d59788de7d126d58595c6))
+* **frameworks:** follow each framework's file-route naming rules ([#264](https://github.com/tazo90/next-openapi-gen/issues/264)) ([e94736b](https://github.com/tazo90/next-openapi-gen/commit/e94736b44a714ddd34984d37d63740ea0743aa5b))
+* **inference:** infer bare-arrow and wrapped handlers, never emit empty responses ([#258](https://github.com/tazo90/next-openapi-gen/issues/258)) ([5e8ca2f](https://github.com/tazo90/next-openapi-gen/commit/5e8ca2f7b21c62f756979a1f4b96c938a8b57087))
+* **jsdoc:** keep wrapped summaries, @ in [@examples](https://github.com/examples) and Optional body types ([#260](https://github.com/tazo90/next-openapi-gen/issues/260)) ([f85a772](https://github.com/tazo90/next-openapi-gen/commit/f85a77215393fcb64f3bc1850bed976b350d16b4))
+* **openapi:** trim safe-integer bounds and single-member allOf wrappers ([#261](https://github.com/tazo90/next-openapi-gen/issues/261)) ([f75e138](https://github.com/tazo90/next-openapi-gen/commit/f75e138ec65285875af0cf0ed7149a590d7795ea))
+* **params:** only emit a parameter example that its schema accepts ([#254](https://github.com/tazo90/next-openapi-gen/issues/254)) ([52deb54](https://github.com/tazo90/next-openapi-gen/commit/52deb547d829100994c8fb88cdcfe135315e5de9))
+* **params:** resolve aliased and intersected parameter schemas ([#259](https://github.com/tazo90/next-openapi-gen/issues/259)) ([3a91091](https://github.com/tazo90/next-openapi-gen/commit/3a9109124dc9cab40490191c93a868519176e64b))
+* **params:** take path parameters from the route path ([#255](https://github.com/tazo90/next-openapi-gen/issues/255)) ([004804a](https://github.com/tazo90/next-openapi-gen/commit/004804a054ea043781e44beb3a041fce843f1315))
+* **zod:** never emit a $ref to a factory parameter ([#257](https://github.com/tazo90/next-openapi-gen/issues/257)) ([b3c00e9](https://github.com/tazo90/next-openapi-gen/commit/b3c00e913a6fe36079bf5fc42c95cb251061c94f))
+* **zod:** report unconvertible expressions instead of silently emitting object ([#266](https://github.com/tazo90/next-openapi-gen/issues/266)) ([4241ddb](https://github.com/tazo90/next-openapi-gen/commit/4241ddb5c17e2356a9f8ddf67e5bde7f47bbd8cd))
+* **zod:** warn when two Zod schemas with the same name have different shapes ([#256](https://github.com/tazo90/next-openapi-gen/issues/256)) ([dcfccd9](https://github.com/tazo90/next-openapi-gen/commit/dcfccd95204538f73a9195bca826f69b9b56224b))
+
+### 👷 Build System
+
+* move to pnpm 12.27.0 ([#294](https://github.com/tazo90/next-openapi-gen/issues/294)) ([1a07a6a](https://github.com/tazo90/next-openapi-gen/commit/1a07a6a3d5605ca5cc0a0a57c2a2898697460535))
+* **release:** replace deprecated conventional-changelog-cli ([#292](https://github.com/tazo90/next-openapi-gen/issues/292)) ([47be234](https://github.com/tazo90/next-openapi-gen/commit/47be2349df539d4160e4f0f94500ded6328ae681))
+
+### 🔧 Continuous Integration
+
+* **dependabot:** group npm and GitHub Actions updates into bundled PRs ([#285](https://github.com/tazo90/next-openapi-gen/issues/285)) ([81d1102](https://github.com/tazo90/next-openapi-gen/commit/81d1102e66236681e5a1ef4a0415a9a57aafa96c))
+
 # [1.11.0](https://github.com/tazo90/next-openapi-gen/compare/v1.10.0...v1.11.0) (2026-11-13)
 
 
