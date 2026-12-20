@@ -44,7 +44,7 @@ export type SharedZodGenerationRuntime = {
   schemaVariantRefs: Map<string, string>;
   typeToSchemaMapping: Record<string, string>;
   variantSensitiveSchemaNames: Set<string>;
-  zodImportAlias: Map<string, string>;
+  zodImportAlias: Map<string, readonly string[]>;
 };
 
 export type SharedTypeScriptGenerationRuntime = {

@@ -3,15 +3,16 @@ import * as z from "zod";
 
 import { logger } from "../../shared/logger.js";
 import type { ContentType, JsonValue, OpenApiSchema } from "../../shared/types.js";
+import { isZodBindingName, type ZodLocalNames } from "./compat.js";
 import { applyZodStringFormat } from "./string-formats.js";
 
 type RuntimeExportOptions = {
   contentType: ContentType;
-  zodLocalName?: string;
+  zodLocalName?: ZodLocalNames;
 };
 
 export class ZodRuntimeExporter {
-  private zodLocalName = "z";
+  private zodLocalName: ZodLocalNames = "z";
 
   public exportSchema(node: t.Node, options: RuntimeExportOptions): OpenApiSchema | null {
     this.zodLocalName = options.zodLocalName ?? "z";
@@ -602,7 +603,10 @@ export class ZodRuntimeExporter {
   }
 }
 
-function getZodHelperPath(node: t.CallExpression, zodLocalName: string = "z"): string[] | null {
+function getZodHelperPath(
+  node: t.CallExpression,
+  zodLocalName: ZodLocalNames = "z",
+): string[] | null {
   if (!t.isMemberExpression(node.callee) || !t.isIdentifier(node.callee.property)) {
     return null;
   }
@@ -622,7 +626,7 @@ function getZodHelperPath(node: t.CallExpression, zodLocalName: string = "z"): s
     return null;
   }
 
-  return currentObject.name === "z" || currentObject.name === zodLocalName ? path : null;
+  return isZodBindingName(currentObject.name, zodLocalName) ? path : null;
 }
 
 function getObjectKey(key: t.ObjectProperty["key"]): string | null {
