@@ -1,0 +1,33 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "include-component-in-tag": false,
+  "pull-request-title-pattern": "chore: release v${version}",
+  "pull-request-header": ":robot: Merging this PR tags the release and publishes `next-openapi-gen` to npm.",
+  "changelog-sections": [
+    { "type": "feat", "section": "✨ Features" },
+    { "type": "fix", "section": "🐛 Bug Fixes" },
+    { "type": "perf", "section": "⚡ Performance Improvements" },
+    { "type": "revert", "section": "⏪ Reverts" },
+    { "type": "refactor", "section": "♻️ Code Refactoring" },
+    { "type": "docs", "section": "📝 Documentation" },
+    { "type": "test", "section": "✅ Tests" },
+    { "type": "build", "section": "👷 Build System" },
+    { "type": "ci", "section": "🔧 Continuous Integration" },
+    { "type": "style", "section": "💄 Styles", "hidden": true },
+    { "type": "chore", "section": "🔨 Chores", "hidden": true }
+  ],
+  "packages": {
+    ".": {
+      "release-type": "node",
+      "package-name": "next-openapi-gen",
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "packages/next-openapi-gen/package.json",
+          "jsonpath": "$.version"
+        }
+      ]
+    }
+  }
+}

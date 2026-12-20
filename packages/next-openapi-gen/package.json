@@ -90,11 +90,9 @@
     "format:check": "oxfmt --config ../../oxfmt.config.ts --ignore-path ../../.gitignore --check .",
     "lint": "oxlint --type-aware --config ../../oxlint.config.ts . --ignore-path ../../.gitignore --deny-warnings",
     "lint:fix": "oxlint --type-aware --config ../../oxlint.config.ts . --ignore-path ../../.gitignore --fix --deny-warnings",
-    "release": "np --no-cleanup --no-tests --no-publish",
     "test": "pnpm --dir ../.. test:unit && pnpm --dir ../.. test:integration",
     "test:coverage": "pnpm --dir ../.. test:coverage:next-openapi-gen",
-    "typecheck": "tsc --noEmit",
-    "version": "conventional-changelog -p angular -i ../../CHANGELOG.md -n ../../.changelogrc.cjs && git add ../../CHANGELOG.md"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@babel/parser": "catalog:",
@@ -121,8 +119,6 @@
     "@workspace/openapi-framework-remix": "workspace:*",
     "@workspace/openapi-framework-sveltekit": "workspace:*",
     "@workspace/openapi-framework-tanstack": "workspace:*",
-    "conventional-changelog": "catalog:",
-    "np": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "tsup": "catalog:"
@@ -138,14 +134,5 @@
   "engines": {
     "node": ">=24.0.0"
   },
-  "packageManager": "pnpm@12.27.0",
-  "np": {
-    "packageManager": "pnpm",
-    "anyBranch": false,
-    "branch": "main",
-    "cleanup": false,
-    "tests": false,
-    "2fa": false,
-    "releaseDraft": false
-  }
+  "packageManager": "pnpm@12.27.0"
 }
