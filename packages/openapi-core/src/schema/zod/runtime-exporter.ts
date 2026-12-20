@@ -704,8 +704,9 @@ function normalizeJsonSchema(schema: z.core.JSONSchema.BaseSchema | boolean): Op
     return schema ? {} : { not: {} };
   }
 
-  const normalized = structuredClone(schema) as OpenApiSchema;
-  delete normalized.$schema;
+  const cloned = structuredClone(schema);
+  delete cloned.$schema;
+  const normalized = normalizeZodJsonSchemaNode(cloned) as OpenApiSchema;
   if (normalized.format && typeof normalized.pattern === "string") {
     delete normalized.pattern;
   }
@@ -713,4 +714,97 @@ function normalizeJsonSchema(schema: z.core.JSONSchema.BaseSchema | boolean): Op
     return applyZodStringFormat(normalized, normalized.format);
   }
   return normalized;
+}
+
+/**
+ * Zod adds these pseudo formats (4.5+) next to the `pattern` it emits for
+ * `startsWith`, `endsWith` and `includes`. They are not JSON Schema or OpenAPI
+ * formats, and the pattern carries the constraint.
+ */
+const ZOD_PSEUDO_STRING_FORMATS: ReadonlySet<string> = new Set([
+  "starts_with",
+  "ends_with",
+  "includes",
+]);
+
+/** Keywords that describe a schema without constraining a particular type. */
+const ANNOTATION_KEYWORDS: ReadonlySet<string> = new Set([
+  "title",
+  "description",
+  "default",
+  "examples",
+  "deprecated",
+  "readOnly",
+  "writeOnly",
+  "id",
+]);
+
+const SUBSCHEMA_LIST_KEYWORDS = ["anyOf", "oneOf", "allOf", "prefixItems"] as const;
+const SUBSCHEMA_KEYWORDS = [
+  "items",
+  "additionalProperties",
+  "not",
+  "propertyNames",
+  "contains",
+] as const;
+const SUBSCHEMA_MAP_KEYWORDS = ["properties", "patternProperties", "$defs"] as const;
+
+/**
+ * Brings Zod 4.5+ JSON Schema output back to the shape the generator emits for
+ * every supported Zod version, recursively:
+ *
+ * - a bare multi-type `type: ["string", "number"]` (unions, `nullable()`,
+ *   `nullish()`) becomes `anyOf` with one branch per type, which OpenAPI 3.0
+ *   can express and the version processor already turns into `nullable`;
+ * - Zod's pseudo string formats are dropped so the `pattern` stays.
+ */
+function normalizeZodJsonSchemaNode(schema: unknown): unknown {
+  if (!isPlainObject(schema)) {
+    return schema;
+  }
+
+  for (const keyword of SUBSCHEMA_LIST_KEYWORDS) {
+    const value = schema[keyword];
+    if (Array.isArray(value)) {
+      schema[keyword] = value.map((item) => normalizeZodJsonSchemaNode(item));
+    }
+  }
+  for (const keyword of SUBSCHEMA_KEYWORDS) {
+    if (isPlainObject(schema[keyword])) {
+      schema[keyword] = normalizeZodJsonSchemaNode(schema[keyword]);
+    }
+  }
+  for (const keyword of SUBSCHEMA_MAP_KEYWORDS) {
+    const value = schema[keyword];
+    if (isPlainObject(value)) {
+      for (const [key, child] of Object.entries(value)) {
+        value[key] = normalizeZodJsonSchemaNode(child);
+      }
+    }
+  }
+
+  if (typeof schema.format === "string" && ZOD_PSEUDO_STRING_FORMATS.has(schema.format)) {
+    delete schema.format;
+  }
+
+  return splitMultiTypeSchema(schema);
+}
+
+function splitMultiTypeSchema(schema: Record<string, unknown>): Record<string, unknown> {
+  const { type, ...rest } = schema;
+  if (!Array.isArray(type) || type.length < 2 || "anyOf" in rest) {
+    return schema;
+  }
+  if (Object.keys(rest).some((keyword) => !ANNOTATION_KEYWORDS.has(keyword))) {
+    return schema;
+  }
+
+  return {
+    anyOf: type.map((typeName) => ({ type: typeName })),
+    ...rest,
+  };
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
