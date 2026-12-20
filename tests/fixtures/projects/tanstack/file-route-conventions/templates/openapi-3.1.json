@@ -1,0 +1,20 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "TanStack File Route Conventions",
+    "version": "1.0.0",
+    "description": "Fixture for file-route naming conventions"
+  },
+  "framework": {
+    "kind": "tanstack"
+  },
+  "apiDir": "./src/routes/api",
+  "schemaDir": "./src",
+  "schemaType": "typescript",
+  "docsUrl": "api-docs",
+  "ui": "scalar",
+  "outputDir": "./public",
+  "outputFile": "openapi.json",
+  "includeOpenApiRoutes": true,
+  "debug": false
+}
