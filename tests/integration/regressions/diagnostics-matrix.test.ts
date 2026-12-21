@@ -105,4 +105,83 @@ export async function GET() {}
       fs.rmSync(project.root, { recursive: true, force: true });
     }
   });
+
+  it("locates Zod diagnostics by line and schema name", () => {
+    const project = createTempProject("nxog-diagnostics-locations-");
+
+    try {
+      writeOpenApiTemplate(project.root, { schemaType: ["zod", "typescript"] });
+      const schemaFile = path.join(project.root, "src", "schemas", "billing.ts");
+      fs.mkdirSync(path.dirname(schemaFile), { recursive: true });
+      fs.writeFileSync(
+        schemaFile,
+        `import { z } from "zod";
+
+const RECORD_EVENTS = ["created", "updated"] as const;
+const planKeySchema = z.enum(["free", "pro"]);
+
+export const PlanFilterSchema = z.object({
+  plan: z.enum([...planKeySchema.options, "legacy"]),
+  status: z.enum(["draft", "sent"]).exclude(["draft"]),
+  events: z.array(z.string()).max(RECORD_EVENTS.length),
+});
+`,
+      );
+      writeAppRoute(
+        project.root,
+        ["plans"],
+        `/**
+ * @response PlanFilterSchema
+ */
+export async function GET() {}
+`,
+      );
+      writeAppRoute(
+        project.root,
+        ["invoices"],
+        `/**
+ * @response MissingInvoice
+ */
+export async function GET() {}
+`,
+      );
+
+      const diagnostics = withProjectCwd(project.root, () => {
+        const generator = new OpenApiGenerator({ templatePath: "next.openapi.json" });
+        generator.generate();
+        return generator.getDiagnostics();
+      });
+
+      const zodDiagnostics = diagnostics.filter((diagnostic) =>
+        diagnostic.filePath?.endsWith(path.join("src", "schemas", "billing.ts")),
+      );
+      expect(zodDiagnostics.map(({ code, metadata }) => [code, metadata?.line])).toEqual(
+        expect.arrayContaining([
+          ["unresolved-zod-enum", 7],
+          ["unknown-zod-method", 8],
+          ["unresolved-zod-argument", 9],
+        ]),
+      );
+      for (const diagnostic of zodDiagnostics) {
+        expect(diagnostic.metadata?.schema).toBe("PlanFilterSchema");
+      }
+      expect(zodDiagnostics.map(({ message }) => message)).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining("...planKeySchema.options"),
+          expect.stringContaining(".max(RECORD_EVENTS.length)"),
+        ]),
+      );
+
+      expect(diagnostics).toContainEqual(
+        expect.objectContaining({
+          code: "schema-not-found",
+          filePath: expect.stringContaining(path.join("invoices", "route.ts")),
+          routePath: "/invoices",
+          metadata: expect.objectContaining({ typeName: "MissingInvoice" }),
+        }),
+      );
+    } finally {
+      fs.rmSync(project.root, { recursive: true, force: true });
+    }
+  });
 });
