@@ -394,13 +394,13 @@ export class ZodSchemaConverter {
       return null;
     }
 
-    let zodLocalName = this.zodImportAlias.get(resolved.filePath);
-    if (!zodLocalName) {
-      zodLocalName = processImports(resolved.ast).zodLocalName;
-      this.zodImportAlias.set(resolved.filePath, zodLocalName);
+    let zodLocalNames = this.zodImportAlias.get(resolved.filePath);
+    if (!zodLocalNames) {
+      zodLocalNames = processImports(resolved.ast).zodLocalNames;
+      this.zodImportAlias.set(resolved.filePath, zodLocalNames);
     }
     const declaration = { filePath: resolved.filePath, localName: node.id.name };
-    if (isZodSchemaNode(node.init, this.drizzleZodImports, zodLocalName)) {
+    if (isZodSchemaNode(node.init, this.drizzleZodImports, zodLocalNames)) {
       return declaration;
     }
 
@@ -412,7 +412,7 @@ export class ZodSchemaConverter {
     if (!t.isIdentifier(root) || root === node.init) {
       return null;
     }
-    if (root.name === zodLocalName || root.name === "z") {
+    if (isZodBindingName(root.name, zodLocalNames) || root.name === "z") {
       return declaration;
     }
     return this.findSchemaDeclaration(resolved.filePath, root.name, depth + 1) ? declaration : null;

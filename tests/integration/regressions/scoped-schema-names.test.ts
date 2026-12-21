@@ -133,7 +133,7 @@ describe("same-named Zod schemas in different modules", () => {
       const isoDateRef = { $ref: "#/components/schemas/isoDate" };
       expect(lockInput.properties).toEqual({
         lockDate: { anyOf: [isoDateRef, { type: "null" }] },
-        until: { allOf: [isoDateRef] },
+        until: isoDateRef,
         since: isoDateRef,
       });
       // Both modules declare the same `isoDate`, so they share one component.
