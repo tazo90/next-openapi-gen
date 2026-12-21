@@ -142,12 +142,14 @@ describe("Zod constraint and idiom regressions", () => {
       dynamic: { type: "string" },
       spread: { type: "string" },
       missing: { type: "string" },
-      unknownMember: { type: "object" },
+      unknownMember: {},
     });
     expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
       "unresolved-zod-enum",
+      "unsupported-zod-expression",
       "unresolved-zod-enum",
       "unresolved-zod-enum",
+      "unsupported-zod-expression",
     ]);
   });
 });
