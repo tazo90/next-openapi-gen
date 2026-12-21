@@ -45,14 +45,8 @@ const PARTIAL_FALLBACK =
   "`Disc.options[0].partial()` silently falls back to `{ type: object }` (summary 1.5)";
 const KNOWN_MISMATCHES: Record<string, string> = {
   "OptionalFields (input)": DEFAULT_REQUIRED_IN_INPUT,
-  "OptionalFields (output)":
-    "`.optional().default(x)` is left out of `required` in responses, although the parsed output always has it (summary 1.4)",
-  "Defaulted (input)": DEFAULT_REQUIRED_IN_INPUT,
-  "Bounds (input)": DEFAULT_REQUIRED_IN_INPUT,
   "Transforms (input)":
     "`z.preprocess()` fields are required in request bodies; Zod input accepts `unknown`, so they are optional (summary 1.4)",
-  "Transforms.p (input)":
-    "`.pipe(z.coerce.number())` request input is documented as the pipe output (`number`) instead of the input (`string`) (summary 1.4)",
   "Transforms.t (output)":
     "`.transform()` response output is documented as the input type (`string`); Zod says the output is unknown (summary 1.4)",
   "AnyUnknown.v":

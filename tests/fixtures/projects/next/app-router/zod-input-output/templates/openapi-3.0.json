@@ -1,0 +1,17 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "App Router Zod Input Output",
+    "version": "1.0.0",
+    "description": "Fixture for request vs response Zod semantics"
+  },
+  "apiDir": "./src/app/api",
+  "schemaDir": "./src/schemas",
+  "schemaType": "zod",
+  "docsUrl": "api-docs",
+  "ui": "scalar",
+  "outputDir": "./public",
+  "outputFile": "openapi.json",
+  "includeOpenApiRoutes": true,
+  "debug": false
+}

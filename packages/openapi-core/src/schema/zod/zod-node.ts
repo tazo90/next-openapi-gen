@@ -14,7 +14,7 @@ export type ZodNodeHost = {
   currentContentType: string;
   currentFilePath: string;
   currentImports: Record<string, string>;
-  currentSchemaUsedRuntimeExport: boolean;
+  currentSchemaDependsOnDirection: boolean;
   drizzleZodImports: Set<string>;
   expandFactoryCall: (
     factoryNode: t.Node,
@@ -30,6 +30,7 @@ export type ZodNodeHost = {
   getCurrentZodLocalNames: () => readonly string[];
   getSchemaReferenceName: (schemaName: string) => string;
   getStoredSchema: (schemaName: string) => OpenApiSchema | undefined;
+  getStoredSchemaForCurrentDirection: (schemaName: string) => OpenApiSchema | null;
   isZodLocalName: (name: string) => boolean;
   parseFileWithCache: (filePath: string) => t.File;
   applyZodChainMethod: (
@@ -85,7 +86,7 @@ export function convertZodNode(converter: ZodNodeHost, inputNode: t.Node): OpenA
       zodLocalName: converter.getCurrentZodLocalNames(),
     });
     if (runtimeSchema) {
-      converter.currentSchemaUsedRuntimeExport = true;
+      converter.currentSchemaDependsOnDirection = true;
       return runtimeSchema;
     }
   }
@@ -250,7 +251,9 @@ export function convertZodNode(converter: ZodNodeHost, inputNode: t.Node): OpenA
         default:
           // Clone the stored object so omit/pick/extend mutate properties, not a $ref.
           return converter.applyZodChainMethod(
-            structuredClone(converter.getStoredSchema(schemaName) ?? { type: "object" }),
+            structuredClone(
+              converter.getStoredSchemaForCurrentDirection(schemaName) ?? { type: "object" },
+            ),
             methodName,
             node,
           );
