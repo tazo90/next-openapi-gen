@@ -1033,7 +1033,7 @@ export class ZodSchemaConverter {
    * Report an expression the converter does not recognize as Zod (a cast it cannot see
    * through, a Valibot schema, a helper on an unknown binding). It is emitted as `{}`.
    */
-  private reportUnsupportedZodExpression(node: t.Node): void {
+  reportUnsupportedZodExpression(node: t.Node): void {
     const expression = describeExpression(node);
     const line = node.loc?.start.line;
     const key = `unsupported-zod-expression:${this.currentFilePath ?? ""}:${line ?? ""}:${expression}`;
