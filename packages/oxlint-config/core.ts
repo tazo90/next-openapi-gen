@@ -48,6 +48,9 @@ const coreConfig = defineConfig({
     ],
     "typescript/no-redundant-type-constituents": "off",
     "typescript/no-unnecessary-type-parameters": "off",
+    // The public config accepts string literals ("astro") for the FrameworkKind string enum;
+    // this rule flags every documented `framework.kind` value (17 findings on adoption).
+    "typescript/no-unsafe-enum-assignment": "off",
     "typescript/no-unsafe-type-assertion": "off",
     "typescript/only-throw-error": "error",
     "typescript/restrict-template-expressions": "off",
@@ -67,6 +70,8 @@ const coreConfig = defineConfig({
         "typescript/consistent-type-imports": "off",
         "typescript/no-extraneous-class": "off",
         "typescript/no-floating-promises": "off",
+        // Tests pass partial mocks where class instances are expected (65 findings on adoption).
+        "typescript/no-unsafe-class-instance-assignment": "off",
         "typescript/only-throw-error": "off",
       },
     },

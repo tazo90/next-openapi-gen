@@ -289,8 +289,8 @@ Existing `@requestBody audioSchema` or `@response audioSchema` references in rou
 `next-openapi-gen` works well with `drizzle-zod`, so your database schema, validation, and API docs can share the same source of truth.
 
 ```ts
-import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { posts } from "@/db/schema";
+import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 
 export const CreatePostSchema = createInsertSchema(posts, {
   title: (schema) => schema.title.min(5).max(255),

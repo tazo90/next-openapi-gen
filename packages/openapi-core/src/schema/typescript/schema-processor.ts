@@ -565,7 +565,7 @@ export class SchemaProcessor {
    * Uses the shared {@link SymbolResolver} so repeated lookups are cached (including
    * negative results) and the same module graph is shared with the Zod converter.
    */
-  private resolveImportPath(importPath: string, fromFilePath: string): string | null {
+  resolveImportPath(importPath: string, fromFilePath: string): string | null {
     const viaResolver = this.symbolResolver.resolveImportPath(fromFilePath, importPath);
     if (viaResolver !== null) return viaResolver;
     // Fall back to the legacy helper for non-relative imports (the resolver only handles
@@ -824,7 +824,7 @@ export class SchemaProcessor {
     }
   }
 
-  private addTypeResolutionFallbackDiagnostic(message: string, metadata?: Record<string, unknown>) {
+  addTypeResolutionFallbackDiagnostic(message: string, metadata?: Record<string, unknown>): void {
     this.diagnostics?.add({
       code: "type-resolution-fallback",
       severity: "info",
@@ -914,7 +914,7 @@ export class SchemaProcessor {
     return [];
   }
 
-  private areTypesStaticallyCompatible(left: t.Node, right: t.Node): boolean {
+  areTypesStaticallyCompatible(left: t.Node, right: t.Node): boolean {
     if (left.type === right.type) {
       if (t.isTSLiteralType(left) && t.isTSLiteralType(right)) {
         return (
@@ -1257,7 +1257,7 @@ export class SchemaProcessor {
     return createMultipleResponsesSchema(responses, defaultDescription);
   }
 
-  private createFormDataSchema(body: OpenAPIDefinition): OpenAPIDefinition {
+  createFormDataSchema(body: OpenAPIDefinition): OpenAPIDefinition {
     const mediaType = createRequestBodySchema(body, undefined, "multipart/form-data").content[
       "multipart/form-data"
     ];
@@ -1523,7 +1523,7 @@ export class SchemaProcessor {
    * @param typeName - The name of the generic type
    * @returns The resolved OpenAPI schema
    */
-  private resolveGenericType(
+  resolveGenericType(
     genericTypeDefinition: any,
     typeArguments: any[],
     typeName: string,
@@ -1531,10 +1531,7 @@ export class SchemaProcessor {
     return resolveGenericTypeValue(this as never, genericTypeDefinition, typeArguments, typeName);
   }
 
-  private resolveTypeWithSubstitution(
-    node: any,
-    typeParameterMap: Record<string, any>,
-  ): OpenAPIDefinition {
+  resolveTypeWithSubstitution(node: any, typeParameterMap: Record<string, any>): OpenAPIDefinition {
     return resolveTypeWithSubstitutionValue(this as never, node, typeParameterMap);
   }
 }

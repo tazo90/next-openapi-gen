@@ -40,7 +40,6 @@
   },
   "devDependencies": {
     "@types/babel__traverse": "catalog:",
-    "@types/cross-spawn": "catalog:",
     "@types/fs-extra": "catalog:",
     "@types/node": "catalog:",
     "oxfmt": "catalog:",

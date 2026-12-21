@@ -289,7 +289,7 @@ export class ZodSchemaConverter {
   currentImports?: Record<string, string>;
   currentContentType: ContentType = "response";
   private readonly fileAccess: ZodConverterFileAccess;
-  private readonly runtimeExporter = new ZodRuntimeExporter();
+  readonly runtimeExporter: ZodRuntimeExporter = new ZodRuntimeExporter();
   private diagnostics: DiagnosticsCollector | undefined;
   private readonly emittedUnknownDiagnostics = new Set<string>();
   /** Where each Zod schema name is declared, as `file:line`, to detect reused names. */
@@ -950,7 +950,7 @@ export class ZodSchemaConverter {
     return convertZodNode(this as never, node);
   }
 
-  private warnIfUnknownZodHelper(helperName: string): void {
+  warnIfUnknownZodHelper(helperName: string): void {
     if (SUPPORTED_ZOD_HELPERS.has(helperName)) {
       return;
     }
@@ -958,7 +958,7 @@ export class ZodSchemaConverter {
     this.addUnknownZodDiagnostic("unknown-zod-helper", helperName);
   }
 
-  private warnIfUnknownZodMethod(methodName: string): void {
+  warnIfUnknownZodMethod(methodName: string): void {
     if (SUPPORTED_ZOD_CHAIN_METHODS.has(methodName)) {
       return;
     }
@@ -1033,7 +1033,7 @@ export class ZodSchemaConverter {
    * Report an expression the converter does not recognize as Zod (a cast it cannot see
    * through, a Valibot schema, a helper on an unknown binding). It is emitted as `{}`.
    */
-  private reportUnsupportedZodExpression(node: t.Node): void {
+  reportUnsupportedZodExpression(node: t.Node): void {
     const expression = describeExpression(node);
     const line = node.loc?.start.line;
     const key = `unsupported-zod-expression:${this.currentFilePath ?? ""}:${line ?? ""}:${expression}`;
@@ -1498,7 +1498,7 @@ export class ZodSchemaConverter {
    * Handles: numeric literals, identifier references to const numbers (including
    * imported ones), arithmetic on literals, and `as` / `satisfies` wrappers.
    */
-  private resolveNumericArg(arg: t.Node | null | undefined): number | undefined {
+  resolveNumericArg(arg: t.Node | null | undefined): number | undefined {
     if (!arg) return undefined;
     const node = this.unwrapTypeAssertion(arg);
     if (t.isNumericLiteral(node)) return node.value;
@@ -1533,7 +1533,7 @@ export class ZodSchemaConverter {
   }
 
   /** Report a Zod check whose argument could not be reduced to a value. */
-  private reportUnresolvedArgument(methodName: string, arg: t.Node | null | undefined): void {
+  reportUnresolvedArgument(methodName: string, arg: t.Node | null | undefined): void {
     if (!arg || !this.diagnostics) return;
 
     const node = this.unwrapTypeAssertion(arg) ?? arg;
@@ -1555,7 +1555,7 @@ export class ZodSchemaConverter {
     });
   }
 
-  private resolveStringArrayArg(arg: t.Node | null | undefined): string[] | undefined {
+  resolveStringArrayArg(arg: t.Node | null | undefined): string[] | undefined {
     if (!arg) return undefined;
     const node = this.unwrapTypeAssertion(arg);
     if (t.isStringLiteral(node)) return [node.value];
@@ -1799,7 +1799,7 @@ export class ZodSchemaConverter {
     return applyZodChainMethodValue(this as never, schema, methodName, node);
   }
 
-  private applyFunctionalCheckArg(schema: OpenApiSchema, arg: t.CallExpression): OpenApiSchema {
+  applyFunctionalCheckArg(schema: OpenApiSchema, arg: t.CallExpression): OpenApiSchema {
     if (!t.isMemberExpression(arg.callee) || !t.isIdentifier(arg.callee.property)) {
       return schema;
     }
@@ -1825,7 +1825,7 @@ export class ZodSchemaConverter {
     return schema;
   }
 
-  private processZodFunctionalWrapper(methodName: string, node: t.CallExpression): OpenApiSchema {
+  processZodFunctionalWrapper(methodName: string, node: t.CallExpression): OpenApiSchema {
     if (methodName === "extend") {
       const baseArg = node.arguments[0];
       const shapeArg = node.arguments[1];
@@ -1983,11 +1983,11 @@ export class ZodSchemaConverter {
   /**
    * Helper to escape special regex characters for pattern creation
    */
-  private escapeRegExp(string: string): string {
+  escapeRegExp(string: string): string {
     return escapeRegExp(string);
   }
 
-  private mergePipeSchema(baseSchema: OpenApiSchema, pipedSchema: OpenApiSchema): OpenApiSchema {
+  mergePipeSchema(baseSchema: OpenApiSchema, pipedSchema: OpenApiSchema): OpenApiSchema {
     if (pipedSchema.$ref || pipedSchema.allOf || pipedSchema.anyOf || pipedSchema.oneOf) {
       return pipedSchema;
     }

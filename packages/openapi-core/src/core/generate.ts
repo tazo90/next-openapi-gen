@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-import spawn from "cross-spawn";
+import { spawn } from "cross-spawn";
 import fse from "fs-extra";
 
 import { normalizeOpenApiConfig, resolveCacheSetting } from "../config/normalize.js";
