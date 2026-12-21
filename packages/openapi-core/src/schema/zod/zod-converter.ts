@@ -41,7 +41,7 @@ import {
   processZodIntersection,
   processZodLiteral,
   processZodPrimitiveNode,
-  describeExpression,
+  describeExpression as describeNamedExpression,
   processZodTuple,
   processZodUnion,
 } from "./node-helpers.js";
@@ -2598,7 +2598,7 @@ function describeExpression(node: t.Node): string {
 
 /** Symbols the author can act on, or `null` when the argument names none. */
 function namedIdentifiers(node: t.Node): string | null {
-  const described = describeExpression(node);
+  const described = describeNamedExpression(node);
   if (described) return described;
   if (t.isTemplateLiteral(node)) {
     const names = node.expressions.filter((expression) => t.isIdentifier(expression));
