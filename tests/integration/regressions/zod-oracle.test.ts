@@ -47,8 +47,6 @@ const KNOWN_MISMATCHES: Record<string, string> = {
     "`.optional().default(x)` is left out of `required` in responses, although the parsed output always has it (summary 1.4)",
   "Defaulted (input)": DEFAULT_REQUIRED_IN_INPUT,
   "Bounds (input)": DEFAULT_REQUIRED_IN_INPUT,
-  "Transforms (input)":
-    "`z.preprocess()` fields are required in request bodies; Zod input accepts `unknown`, so they are optional (summary 1.4)",
   "Transforms.p (input)":
     "`.pipe(z.coerce.number())` request input is documented as the pipe output (`number`) instead of the input (`string`) (summary 1.4)",
   "Transforms.t (output)":
@@ -81,7 +79,7 @@ const CASE_PROPERTIES: Record<string, string[]> = {
   Enums: ["e", "lit", "lits", "num"],
   Extended: ["a", "g"],
   Formats: ["email", "url", "uuid", "cuid", "ipv4", "b64", "int32", "big", "sw", "len"],
-  Inter: [],
+  Inter: ["a", "b"],
   Loose: ["a"],
   NativeEnum: ["c", "c2"],
   NullableObj: [],
@@ -293,13 +291,32 @@ const STANDARD_FORMATS = new Set([
   "uuid",
 ]);
 
+// Pseudo formats Zod 4.5+ adds next to the `pattern` of `startsWith`, `endsWith` and `includes`.
+const ZOD_PSEUDO_FORMATS = new Set(["starts_with", "ends_with", "includes"]);
+
+// Keywords that annotate a schema without constraining a particular type.
+const ANNOTATION_KEYWORDS = new Set([
+  "title",
+  "description",
+  "default",
+  "examples",
+  "deprecated",
+  "readOnly",
+  "writeOnly",
+]);
+
 /**
  * Intended differences, normalized on both sides:
  * - `const: x` and single-value `enum: [x]` are equivalent; literal numbers compare as `number`.
  * - `example: x` (Zod passes `.meta()` through) equals 3.1's `examples: [x]`.
  * - `anyOf: [X, {type: null}]` equals `type: [X.type, "null"]`.
+ * - A bare multi-type `type: [a, b]` (Zod 4.5+) equals `anyOf: [{type: a}, {type: b}]`.
+ * - An `allOf` of open object schemas equals one object with the merged properties (Zod 4.5+
+ *   merges object intersections).
  * - OpenAPI-only `discriminator`, and `type: object` next to a union, are dropped.
  * - Zod's regex next to a standard `format` is dropped; `^ab.*` equals `^ab`.
+ * - Zod 4.5+'s pseudo formats `starts_with`, `ends_with` and `includes` next to a `pattern` are
+ *   dropped.
  * - `additionalProperties: {}` equals `true`.
  * - Zod's implied safe-integer bounds (±2^53-1) are dropped.
  * - A closed tuple (`items: false` + min/maxItems = prefixItems length) equals an open one.
@@ -332,6 +349,22 @@ function normalize(node: unknown): unknown {
     delete schema.type;
   }
 
+  if (
+    Array.isArray(schema.type) &&
+    schema.type.length > 1 &&
+    !("anyOf" in schema) &&
+    Object.keys(schema).every((key) => ANNOTATION_KEYWORDS.has(key) || key === "type")
+  ) {
+    schema.anyOf = (schema.type as unknown[]).map((type) => ({ type }));
+    delete schema.type;
+  }
+
+  const merged = mergeObjectAllOf(schema.allOf);
+  if (merged) {
+    delete schema.allOf;
+    Object.assign(schema, merged);
+  }
+
   for (const unionKey of ["anyOf", "oneOf"] as const) {
     const branches = schema[unionKey];
     if (!Array.isArray(branches) || branches.length !== 2) continue;
@@ -345,6 +378,9 @@ function normalize(node: unknown): unknown {
     }
   }
 
+  if (typeof schema.format === "string" && ZOD_PSEUDO_FORMATS.has(schema.format)) {
+    delete schema.format;
+  }
   if (typeof schema.format === "string" && STANDARD_FORMATS.has(schema.format)) {
     delete schema.pattern;
   }
@@ -374,6 +410,35 @@ function normalize(node: unknown): unknown {
   }
 
   return schema;
+}
+
+/**
+ * Merges `allOf: [{type: object, properties, required}, ...]` into one object schema when every
+ * branch is an open object with distinct properties. Returns undefined otherwise.
+ */
+function mergeObjectAllOf(branches: unknown): JsonSchema | undefined {
+  if (!Array.isArray(branches) || branches.length < 2) return undefined;
+
+  const properties: JsonSchema = {};
+  const required: string[] = [];
+
+  for (const branch of branches as unknown[]) {
+    if (typeof branch !== "object" || branch === null) return undefined;
+    const object = branch as JsonSchema;
+    if (
+      object.type !== "object" ||
+      Object.keys(object).some((key) => !["type", "properties", "required"].includes(key))
+    ) {
+      return undefined;
+    }
+    for (const [name, value] of Object.entries((object.properties as JsonSchema) ?? {})) {
+      if (name in properties) return undefined;
+      properties[name] = value;
+    }
+    required.push(...((object.required as string[] | undefined) ?? []));
+  }
+
+  return normalize({ type: "object", properties, required }) as JsonSchema;
 }
 
 /** The schema without its per-property detail, so property mismatches are reported separately. */
