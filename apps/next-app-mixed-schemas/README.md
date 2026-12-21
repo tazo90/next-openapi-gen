@@ -3,6 +3,7 @@
 This example demonstrates using **multiple schema types simultaneously** with next-openapi-gen:
 
 - **Zod schemas** (`src/schemas/zod-schemas.ts`)
+- **Valibot schemas** (`src/schemas/valibot-schemas.ts`)
 - **TypeScript types** (`src/schemas/typescript-types.ts`)
 - **Custom OpenAPI YAML files** (`src/schemas/custom-schemas.yaml`)
 
@@ -14,13 +15,19 @@ This example demonstrates using **multiple schema types simultaneously** with ne
 - `ProductSchema`, `CreateProductSchema`
 - Used in `/api/users` and `/api/products` endpoints
 
-### 2. TypeScript Types
+### 2. Valibot Schemas
+
+- `TicketSchema`, `CreateTicketSchema`, `TicketUpdateSchema` (a `v.variant`), `TicketQuerySchema`
+- Used in `/api/support/tickets` and `/api/support/tickets/{ticketId}`; request bodies are inferred from the `v.parse` / `v.safeParse` calls in the handlers
+- `TicketQuerySchema.limit` transforms a query string into a number, so the query parameter is documented as a string and `TicketQuerySchemaOutput` holds the parsed shape
+
+### 3. TypeScript Types
 
 - `Order`, `OrderItem`, `OrderStatus`
 - `PaginationParams`, `PaginatedResponse<T>`
 - Used in `/api/orders` endpoint
 
-### 3. Custom YAML Schemas (from external source, e.g., protobuf)
+### 4. Custom YAML Schemas (from external source, e.g., protobuf)
 
 - `Role`, `Permission`
 - `ApiMetadata`
@@ -32,7 +39,7 @@ The `openapi-gen.config.json` config shows how to enable multiple schema types:
 
 ```json
 {
-  "schemaType": ["zod", "typescript"],
+  "schemaType": ["zod", "valibot", "typescript"],
   "schemaFiles": ["./src/schemas/custom-schemas.yaml"],
   "schemaDir": "./src/schemas"
 }
@@ -43,8 +50,9 @@ The `openapi-gen.config.json` config shows how to enable multiple schema types:
 Schemas are resolved with automatic priority:
 
 1. **Custom files** (highest) - from `schemaFiles`
-2. **Zod schemas** (medium) - from `schemaDir` with `.ts` extension
-3. **TypeScript types** (lowest/fallback) - from `schemaDir` with `.ts` extension
+2. **Valibot schemas** - from `schemaDir` with `.ts` extension
+3. **Zod schemas** - from `schemaDir` with `.ts` extension
+4. **TypeScript types** (lowest/fallback) - from `schemaDir` with `.ts` extension
 
 ## Getting Started
 
