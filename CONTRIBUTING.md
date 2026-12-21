@@ -347,27 +347,32 @@ pnpm unlink --global next-openapi-gen
 
 ### For Maintainers
 
-The root release script uses [`np`](https://github.com/sindresorhus/np) for
-versioning and changelog updates, then builds, packs, and publishes the public
-`next-openapi-gen` facade.
+Releases are automated with
+[release-please](https://github.com/googleapis/release-please) in
+`.github/workflows/release.yml`.
 
-#### Creating a Release
+1. Every push to `main` updates an open **release PR** (`chore: release vX.Y.Z`).
+   It bumps the version in `packages/next-openapi-gen/package.json` (and the
+   root `package.json`) and adds the new `CHANGELOG.md` section, both derived
+   from the Conventional Commits merged since the last release.
+2. Merging the release PR tags `vX.Y.Z`, creates the GitHub release, and
+   publishes `next-openapi-gen` to npm with provenance.
 
-```bash
-# Verify first; the release script intentionally does not rerun the full suite
-pnpm verify
+Publishing uses npm
+[trusted publishing](https://docs.npmjs.com/trusted-publishers) (OIDC), so no
+npm token is stored in the repository. `scripts/publish.mjs` force-builds the
+public package, strips workspace-only development dependencies from the
+temporary package metadata, copies the root README, packs and publishes the
+tarball, and restores the working files.
 
-# Interactive version, changelog, tag, and npm publish flow
-pnpm release
-```
-
-`scripts/publish.mjs` strips workspace-only development dependencies from the
-temporary package metadata, copies the root README, force-builds the public
-package, packs it, publishes the tarball, and restores the working files.
+Configuration lives in `release-please-config.json` (changelog sections, tag
+format) and `.release-please-manifest.json` (the last released version). To
+force a specific version, add a `Release-As: X.Y.Z` footer to a commit on
+`main`.
 
 #### Version Bump Guidelines
 
-Based on commit types since last release:
+release-please picks the bump from commit types since the last release:
 
 - **MAJOR (1.0.0):** Breaking changes (`feat!:`, `fix!:`, or `BREAKING CHANGE:` in commits)
 - **MINOR (0.9.0):** New features (`feat:`)
