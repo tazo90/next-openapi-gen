@@ -3,9 +3,9 @@ packages:
   - apps/*
 
 catalog:
-  "@babel/parser": ^7.29.8
-  "@babel/traverse": ^7.29.8
-  "@babel/types": ^7.29.8
+  "@babel/parser": ^8.1.8
+  "@babel/traverse": ^8.1.8
+  "@babel/types": ^8.1.8
   "@commitlint/cli": ^21.2.2
   "@commitlint/config-conventional": ^21.2.3
   "@commitlint/types": ^21.2.3
@@ -38,7 +38,7 @@ catalog:
   oxlint: ^1.78.0
   oxlint-tsgolint: ^7.0.2001
   postcss: ^8.5.26
-  postgres: ^3.4.9
+  postgres: ^4.3.0
   simple-git-hooks: ^2.14.0
   swagger-ui-react: ^5.32.13
   tailwindcss: ^4.3.3
@@ -46,8 +46,8 @@ catalog:
   turbo: ^2.11.6
   typescript: 7.0.2
   vitest: ^4.1.10
-  zod: ^4.4.3
-  cross-spawn: ^7.0.6
+  zod: ^4.6.7
+  cross-spawn: ^8.0.0
   "@types/cross-spawn": ^6.0.6
 
 catalogMode: strict
