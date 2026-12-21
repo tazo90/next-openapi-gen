@@ -150,6 +150,10 @@ jobs:
             typescript-package: typescript@7.0.2
             expected-adapter: native
             experimental: false
+          - typescript-version: 7.1.2
+            typescript-package: typescript@7.1.2
+            expected-adapter: native
+            experimental: false
           - typescript-version: next
             typescript-package: typescript@next
             expected-adapter: any

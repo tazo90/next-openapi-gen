@@ -6,8 +6,16 @@ import type * as ts from "typescript";
 
 export type TypeScriptRuntime = typeof ts;
 
+/**
+ * Which export layout the native compiler API was loaded from. TypeScript 7.0
+ * ships it under `typescript/unstable/*`; TypeScript 7.1 promoted it to the
+ * stable `typescript/sync` and `typescript/ast` subpaths and removed `unstable/*`.
+ */
+export type NativeTypeScriptApiSurface = "stable" | "unstable";
+
 export type NativeTypeScriptRuntime = {
   ast: Record<string, unknown>;
+  surface?: NativeTypeScriptApiSurface;
   sync: Record<string, unknown>;
 };
 
@@ -194,11 +202,24 @@ function tryLoadBundledClassicTypeScriptPackage(
   }
 }
 
-function loadNativeTypeScriptPackage(packageRoot: string): NativeTypeScriptRuntime {
-  const syncPath = require.resolve("typescript/unstable/sync", { paths: [packageRoot] });
-  const astPath = require.resolve("typescript/unstable/ast", { paths: [packageRoot] });
+const NATIVE_TYPESCRIPT_API_SUBPATHS: readonly {
+  ast: string;
+  surface: NativeTypeScriptApiSurface;
+  sync: string;
+}[] = [
+  { surface: "stable", sync: "typescript/sync", ast: "typescript/ast" },
+  { surface: "unstable", sync: "typescript/unstable/sync", ast: "typescript/unstable/ast" },
+];
+
+function loadNativeTypeScriptPackage(
+  packageRoot: string,
+  subpaths: (typeof NATIVE_TYPESCRIPT_API_SUBPATHS)[number],
+): NativeTypeScriptRuntime {
+  const syncPath = require.resolve(subpaths.sync, { paths: [packageRoot] });
+  const astPath = require.resolve(subpaths.ast, { paths: [packageRoot] });
   return {
     ast: require(astPath) as Record<string, unknown>,
+    surface: subpaths.surface,
     sync: require(syncPath) as Record<string, unknown>,
   };
 }
@@ -207,14 +228,19 @@ function tryLoadNativeTypeScriptPackage(packageRoot: string): {
   error?: unknown;
   runtime?: NativeTypeScriptRuntime;
 } {
-  try {
-    return { runtime: loadNativeTypeScriptPackage(packageRoot) };
-  } catch (error) {
-    return { error };
+  const errors: unknown[] = [];
+  for (const subpaths of NATIVE_TYPESCRIPT_API_SUBPATHS) {
+    try {
+      return { runtime: loadNativeTypeScriptPackage(packageRoot, subpaths) };
+    } catch (error) {
+      errors.push(error);
+    }
   }
+
+  return { error: new Error(errors.map(formatLoadError).join("; ")) };
 }
 
-function getTypeScriptUnavailableMessage(runtime: ResolvedTypeScriptRuntime): string {
+export function getTypeScriptUnavailableMessage(runtime: ResolvedTypeScriptRuntime): string {
   if (runtime.support === "too-old") {
     return `TypeScript ${runtime.version} is too old for next-openapi-gen. Install TypeScript 5.9 or newer.`;
   }

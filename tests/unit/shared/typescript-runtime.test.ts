@@ -122,11 +122,25 @@ describe("TypeScript runtime adapter", () => {
 
     expect(runtime.version).toBe("7.0.1-rc");
     expect(runtime.support).toBe("supported");
-    expect(runtime.native).toBeDefined();
+    expect(runtime.native?.surface).toBe("unstable");
     expect(runtime.ts).toBeUndefined();
     expect(fs.realpathSync(runtime.packagePath)).toBe(
       fs.realpathSync(path.join(root, "node_modules", "typescript")),
     );
+  });
+
+  it("loads the stable TypeScript 7.1 native API subpaths before the 7.0 unstable ones", () => {
+    const root = createTempRoot("nxog-ts-runtime-native-stable-");
+    writeMockTypeScriptNativePackage(root, "7.1.2", "stable");
+    const sourceFile = path.join(root, "src", "route.ts");
+
+    const runtime = resolveTypeScriptRuntime(sourceFile);
+
+    expect(runtime.version).toBe("7.1.2");
+    expect(runtime.native?.surface).toBe("stable");
+    expect(runtime.native?.sync).toHaveProperty("API");
+    expect(runtime.native?.ast).toHaveProperty("SyntaxKind");
+    expect(runtime.fallbackReason).toBeUndefined();
   });
 
   it("falls back to the bundled TypeScript 6 API when a TypeScript 7 package has no native exports", () => {
@@ -142,6 +156,8 @@ describe("TypeScript runtime adapter", () => {
       fs.realpathSync(path.join(root, "node_modules", "typescript")),
     );
     expect(runtime.fallbackReason).toContain("does not expose the native compiler API");
+    expect(runtime.fallbackReason).toContain("./sync");
+    expect(runtime.fallbackReason).toContain("./unstable/sync");
     expect(runtime.ts).toBeDefined();
     expect(runtime.native).toBeUndefined();
   });
@@ -167,7 +183,12 @@ function writeMockTypeScriptPackage(root: string, version: string, latestTarget:
   );
 }
 
-function writeMockTypeScriptNativePackage(root: string, version: string) {
+function writeMockTypeScriptNativePackage(
+  root: string,
+  version: string,
+  surface: "stable" | "unstable" = "unstable",
+) {
+  const prefix = surface === "stable" ? "." : "./unstable";
   const packageRoot = path.join(root, "node_modules", "typescript");
   fs.mkdirSync(path.join(packageRoot, "dist", "api", "sync"), { recursive: true });
   fs.mkdirSync(path.join(packageRoot, "dist", "ast"), { recursive: true });
@@ -179,8 +200,8 @@ function writeMockTypeScriptNativePackage(root: string, version: string) {
       type: "module",
       exports: {
         "./package.json": "./package.json",
-        "./unstable/sync": "./dist/api/sync/api.js",
-        "./unstable/ast": "./dist/ast/index.js",
+        [`${prefix}/sync`]: "./dist/api/sync/api.js",
+        [`${prefix}/ast`]: "./dist/ast/index.js",
       },
     }),
   );
