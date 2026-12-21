@@ -188,6 +188,20 @@ describe.sequential("README-backed generator samples", { timeout: 15_000 }, () =
         { BearerAuth: [] },
         { PartnerToken: [] },
       ]);
+      const rateLimitHeaders = {
+        RateLimit: { $ref: "#/components/headers/RateLimit" },
+        "RateLimit-Policy": { $ref: "#/components/headers/RateLimit-Policy" },
+      };
+      expect(spec.components?.headers).toHaveProperty("RateLimit");
+      expect(spec.paths?.["/admin/reports"]?.get?.responses?.["200"]).toMatchObject({
+        headers: { "X-Request-Id": expect.any(Object), ...rateLimitHeaders },
+      });
+      expect(spec.paths?.["/admin/reports"]?.post?.responses?.["202"]).toMatchObject({
+        headers: { Location: expect.any(Object), ...rateLimitHeaders },
+      });
+      expect(spec.paths?.["/admin/reports"]?.post?.responses?.["400"]).not.toHaveProperty(
+        "headers",
+      );
       expect(spec.openapi).toBe("3.1.0");
       expect(spec.paths?.["/upload"]?.post?.requestBody).toMatchObject({
         content: {
