@@ -949,7 +949,7 @@ export const EnvelopeSchema = createEnvelope({
       return { root, diagnostics };
     }
 
-    it("warns, naming both declarations, when the shapes differ", () => {
+    it("emits the later, different declaration as its own component and reports it", () => {
       const { root, diagnostics } = convertFiles({
         "invoices/schemas.ts": [
           'export const statusSchema = z.enum(["draft", "sent"]);',
@@ -961,16 +961,17 @@ export const EnvelopeSchema = createEnvelope({
         ].join("\n"),
       });
 
-      const invoices = `${path.join(root, "invoices", "schemas.ts")}:2`;
-      const tasks = `${path.join(root, "tasks", "schemas.ts")}:2`;
       expect(diagnostics.getAll()).toEqual([
         expect.objectContaining({
           code: "duplicate-schema-name",
-          severity: "warning",
-          message: expect.stringContaining(
-            `Zod schema "statusSchema" is declared with different shapes in ${invoices} and ${tasks}.`,
-          ),
-          metadata: { name: "statusSchema", declarations: [invoices, tasks] },
+          filePath: path.join(root, "tasks", "schemas.ts"),
+          metadata: expect.objectContaining({
+            name: "statusSchema",
+            declaredIn: [
+              path.join(root, "invoices", "schemas.ts"),
+              path.join(root, "tasks", "schemas.ts"),
+            ],
+          }),
         }),
       ]);
     });

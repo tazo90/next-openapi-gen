@@ -29,6 +29,7 @@ export type ZodNodeHost = {
   ) => t.Node | null;
   getCurrentZodLocalNames: () => readonly string[];
   getSchemaReferenceName: (schemaName: string) => string;
+  resolveScopedSchemaName: (name: string) => string;
   getStoredSchema: (schemaName: string) => OpenApiSchema | undefined;
   isZodLocalName: (name: string) => boolean;
   parseFileWithCache: (filePath: string) => t.File;
@@ -99,7 +100,7 @@ export function convertZodNode(converter: ZodNodeHost, inputNode: t.Node): OpenA
     node.callee.property.name === "extend" &&
     !converter.isZodLocalName(node.callee.object.name)
   ) {
-    const baseSchemaName = node.callee.object.name;
+    const baseSchemaName = converter.resolveScopedSchemaName(node.callee.object.name);
 
     // Check if the base schema already exists
     if (!converter.getStoredSchema(baseSchemaName)) {
@@ -212,7 +213,7 @@ export function convertZodNode(converter: ZodNodeHost, inputNode: t.Node): OpenA
     t.isIdentifier(node.callee.property) &&
     !converter.isZodLocalName(node.callee.object.name) // Make sure it's not a z.* call
   ) {
-    const schemaName = node.callee.object.name;
+    const schemaName = converter.resolveScopedSchemaName(node.callee.object.name);
     const methodName = node.callee.property.name;
 
     // Process base schema first if not already processed
