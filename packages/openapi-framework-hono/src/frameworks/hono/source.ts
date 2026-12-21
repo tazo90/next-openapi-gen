@@ -9,7 +9,7 @@ export function createHonoFrameworkSource(
   return new CallExpressionRouteSource(
     config,
     {
-      methodCallees: ["get", "post", "put", "patch", "delete"],
+      methodCallees: ["get", "post", "put", "patch", "delete", "all", "options", "head"],
       onCallee: "on",
       routeCallee: "route",
       basePathCallee: "basePath",
