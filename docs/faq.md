@@ -20,6 +20,8 @@ It works best when:
 
 - the handler returns typed `NextResponse.json(...)`
 - the handler returns typed `Response.json(...)`
+- a Hono or Express handler uses `c.json(...)`, `c.text(...)`, `res.json(...)`, `res.status(n).json(...)` and similar helpers
+- the handler is wrapped (`withAuth(async (request) => ...)`) or checked with `satisfies`; a handler passed by name to a wrapper is not followed
 - the response type can be resolved cleanly by the TypeScript checker
 
 Use explicit `@response` tags when you need exact component names, custom status

@@ -13,6 +13,8 @@ export type AnalyzedHandler =
       dataTypes: DataTypes;
       inferredQueryParamNames: string[];
       inferredResponseType: string;
+      /** Checker-free inference, used when the TypeScript checker yields nothing. */
+      inferredResponses: DataTypes["inferredResponses"];
     };
 
 export function analyzeHandler(dataTypes: DataTypes, handlerNode: t.Node): AnalyzedHandler {
@@ -26,8 +28,14 @@ export function analyzeHandler(dataTypes: DataTypes, handlerNode: t.Node): Analy
     inferredQueryParamsType,
     inferredResponses,
     handlerDiagnostics,
-    requiresTypeScriptChecker,
+    payloadShapeNeedsChecker,
   } = handlerInsights;
+  const inferredResponseType = inferResponseTypeFromHandler(handlerNode);
+  // An explicit return annotation describes the payload; otherwise let the
+  // checker describe payloads (identifiers, calls, ...) the syntax cannot.
+  const requiresTypeScriptChecker =
+    handlerInsights.requiresTypeScriptChecker ||
+    (!inferredResponseType && payloadShapeNeedsChecker);
   const inferredDataTypes: DataTypes = {
     ...dataTypes,
     ...(inferredBodyType && !dataTypes.bodyType ? { inferredBodyType } : {}),
@@ -45,7 +53,6 @@ export function analyzeHandler(dataTypes: DataTypes, handlerNode: t.Node): Analy
     };
   }
 
-  const inferredResponseType = inferResponseTypeFromHandler(handlerNode);
   if (inferredResponseType && !requiresTypeScriptChecker) {
     return {
       kind: "direct",
@@ -71,6 +78,7 @@ export function analyzeHandler(dataTypes: DataTypes, handlerNode: t.Node): Analy
     dataTypes: inferredDataTypes,
     inferredQueryParamNames,
     inferredResponseType,
+    inferredResponses,
   };
 }
 

@@ -274,15 +274,15 @@ function inferResponseFromExpression(
     }
   }
 
-  if (
-    ts.isNewExpression(expression) &&
-    expression.expression.getText(sourceFile) === "Response" &&
-    getStatusCodeFromInit(expression.arguments?.[1], ts) === "204"
-  ) {
-    return {
-      statusCode: "204",
-      source: "typescript",
-    };
+  if (ts.isNewExpression(expression)) {
+    const calleeText = expression.expression.getText(sourceFile);
+    const statusCode = getStatusCodeFromInit(expression.arguments?.[1], ts);
+    if ((calleeText === "Response" || calleeText === "NextResponse") && statusCode) {
+      return {
+        statusCode,
+        source: "typescript",
+      };
+    }
   }
 
   return undefined;

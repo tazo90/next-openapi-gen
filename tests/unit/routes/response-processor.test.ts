@@ -266,6 +266,36 @@ describe("ResponseProcessor", () => {
     });
   });
 
+  it("describes inferred error and redirect responses by status, not as successes", () => {
+    const processor = new ResponseProcessor(
+      { diagnostics: { enabled: true } },
+      { ensureSchemaResolved: vi.fn<MockFn>(), getSchemaReferenceName: vi.fn<MockFn>() },
+    );
+
+    const responses = processor.processResponses(
+      {
+        responseDescription: "The post",
+        inferredResponses: [
+          { statusCode: "200", schema: { type: "object" }, source: "typescript" },
+          { statusCode: "303", source: "typescript" },
+          { statusCode: "401", source: "typescript" },
+          { statusCode: "404", schema: { type: "object" }, source: "typescript" },
+          { statusCode: "418", source: "typescript" },
+        ],
+      },
+      "GET",
+    );
+
+    expect(responses["200"]).toMatchObject({ description: "The post" });
+    expect(responses["303"]).toMatchObject({ description: "Redirect response" });
+    expect(responses["401"]).toEqual({ description: "Unauthorized" });
+    expect(responses["404"]).toMatchObject({
+      description: "Not Found",
+      content: { "application/json": { schema: { type: "object" } } },
+    });
+    expect(responses["418"]).toEqual({ description: "HTTP 418" });
+  });
+
   it("prefers inferred success status codes over mutation defaults", () => {
     const schemaProcessor = {
       ensureSchemaResolved: vi.fn<MockFn>(),

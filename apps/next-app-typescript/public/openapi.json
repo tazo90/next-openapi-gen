@@ -9107,7 +9107,7 @@
         ],
         "responses": {
           "307": {
-            "description": "Successful response",
+            "description": "Redirect response",
             "headers": {
               "Location": {
                 "description": "Redirect target URL",
