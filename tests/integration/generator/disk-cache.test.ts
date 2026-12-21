@@ -298,8 +298,10 @@ export async function GET() {}
       }
 
       expect(afterAdd.cached).toBe(false);
-      expect(readGeneratedSpec(project.root).components.schemas.ReportSummary?.properties).toEqual({
-        title: { type: "string" },
+      // The route keeps the type it imports; the new same-named one doesn't replace it.
+      expect(cachedSpec.components.schemas.ReportSummary_SchemasUser?.properties).toEqual({
+        id: { type: "string" },
+        generatedAt: { type: "string", format: "date-time" },
       });
       expect(cachedSpec).toEqual(readGeneratedSpec(project.root));
     } finally {
