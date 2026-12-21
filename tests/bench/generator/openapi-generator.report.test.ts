@@ -118,7 +118,7 @@ function getRepoPath(...segments: string[]): string {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..", ...segments);
 }
 
-describe.sequential("OpenApiGenerator benchmark report", () => {
+describe("OpenApiGenerator benchmark report", () => {
   const scenarios = getBenchmarkScenarios("profile");
   let projects: Map<string, BenchProject>;
 

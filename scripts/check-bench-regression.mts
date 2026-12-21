@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Compare a vitest bench --outputJson run against a committed baseline and
- * fail when any benchmark regresses beyond the allowed threshold.
+ * Compare a bench JSON report (written by tests/bench/helpers/bench-json-reporter.ts)
+ * against a committed baseline and fail when any benchmark regresses beyond the
+ * allowed threshold.
  *
  * Usage:
  *   node scripts/check-bench-regression.mts \
@@ -14,7 +15,7 @@
  * be permissive of microbenchmark jitter while still flagging real
  * regressions. Use --threshold to tighten locally.
  *
- * Benchmarks are keyed by their suite + benchmark name. Duplicate entries
+ * Benchmarks are keyed by their file + suite + benchmark name. Duplicate entries
  * (e.g. from .pnpm-store mirrors) are deduplicated using the fastest `hz`.
  * Root `test:bench:schema` uses `vitest bench --dir tests/bench/schema` so
  * discovery does not pull mirrored paths under `.pnpm-store/`; otherwise the
@@ -118,18 +119,18 @@ function readReport(filePath: string): BenchmarkReport {
 type BenchKey = string;
 
 /**
- * Collapse a vitest bench JSON report into `"suite > name"` -> record, taking
+ * Collapse a bench JSON report into `"file > suite > name"` -> record, taking
  * the fastest observation when the same bench runs multiple times (e.g. from
- * pnpm-store mirrors).
+ * pnpm-store mirrors). Each group's `fullName` already starts with the file
+ * path relative to the repo root.
  */
 function collectBenchmarks(report: BenchmarkReport): Map<BenchKey, BenchmarkRecord> {
   const map = new Map<BenchKey, BenchmarkRecord>();
 
   for (const file of report.files ?? []) {
     for (const group of file.groups ?? []) {
-      const suiteName = stripFilepathPrefix(group.fullName, file.filepath);
       for (const bench of group.benchmarks ?? []) {
-        const key = `${suiteName} > ${bench.name}`;
+        const key = `${group.fullName} > ${bench.name}`;
         const existing = map.get(key);
         if (!existing || bench.hz > existing.hz) {
           map.set(key, { name: bench.name, hz: bench.hz, mean: bench.mean });
@@ -139,14 +140,6 @@ function collectBenchmarks(report: BenchmarkReport): Map<BenchKey, BenchmarkReco
   }
 
   return map;
-}
-
-function stripFilepathPrefix(fullName: string, filepath: string): string {
-  const cwd = process.cwd();
-  const rel = path.relative(cwd, filepath);
-  if (fullName.startsWith(`${rel} > `)) return fullName.slice(rel.length + 3);
-  if (fullName.startsWith(`${filepath} > `)) return fullName.slice(filepath.length + 3);
-  return fullName;
 }
 
 function main(): void {

@@ -75,7 +75,12 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
-    include: ["tests/bench/**/*.bench.ts", "tests/bench/**/*.test.ts"],
+    include: ["tests/bench/**/*.test.ts"],
     exclude: ["**/.pnpm-store/**", "**/node_modules/**", ".pnpm-store/**"],
+    benchmark: {
+      include: ["**/*.bench.ts"],
+      exclude: ["**/.pnpm-store/**", "**/node_modules/**", ".pnpm-store/**"],
+    },
+    reporters: ["default", "./tests/bench/helpers/bench-json-reporter.ts"],
   },
 });

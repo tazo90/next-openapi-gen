@@ -1,8 +1,10 @@
 import type * as t from "@babel/types";
-import { bench, describe } from "vitest";
+import { describe } from "vitest";
 
 import { SchemaProcessor } from "@workspace/openapi-core/schema/typescript/schema-processor.js";
 import { parseTypeScriptFile } from "@workspace/openapi-core/shared/utils.js";
+
+import { defineBench } from "../helpers/define-bench.js";
 
 /**
  * Micro-benchmarks for the TypeScript SchemaProcessor's inline type resolution.
@@ -29,28 +31,28 @@ describe("SchemaProcessor micro-benches", () => {
   const objectNode = parseTypeAnnotation(objectLiteral);
   const templateNode = parseTypeAnnotation(templateLiteralEnum);
 
-  bench("resolveTSNodeType — string-literal union", () => {
+  defineBench("resolveTSNodeType — string-literal union", () => {
     const processor = new SchemaProcessor("/virtual", "typescript");
     (processor as unknown as { resolveTSNodeType(n: t.TSType): unknown }).resolveTSNodeType(
       unionNode,
     );
   });
 
-  bench("resolveTSNodeType — tuple with rest", () => {
+  defineBench("resolveTSNodeType — tuple with rest", () => {
     const processor = new SchemaProcessor("/virtual", "typescript");
     (processor as unknown as { resolveTSNodeType(n: t.TSType): unknown }).resolveTSNodeType(
       tupleNode,
     );
   });
 
-  bench("resolveTSNodeType — object literal (7 members, readonly + nested)", () => {
+  defineBench("resolveTSNodeType — object literal (7 members, readonly + nested)", () => {
     const processor = new SchemaProcessor("/virtual", "typescript");
     (processor as unknown as { resolveTSNodeType(n: t.TSType): unknown }).resolveTSNodeType(
       objectNode,
     );
   });
 
-  bench("resolveTSNodeType — template literal enum (4 combos)", () => {
+  defineBench("resolveTSNodeType — template literal enum (4 combos)", () => {
     const processor = new SchemaProcessor("/virtual", "typescript");
     (processor as unknown as { resolveTSNodeType(n: t.TSType): unknown }).resolveTSNodeType(
       templateNode,
