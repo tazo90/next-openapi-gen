@@ -175,11 +175,21 @@ describe("OpenAPI version processor", () => {
               items: { type: "number" },
               minItems: 1,
             },
+            EmptyTuple: {
+              type: "array",
+              prefixItems: [],
+              items: false,
+              maxItems: 0,
+            },
           },
         },
       }),
     );
 
+    expect(finalized.components?.schemas?.EmptyTuple).toEqual({
+      type: "array",
+      maxItems: 0,
+    });
     expect(finalized.components?.schemas?.Tupled).toEqual({
       type: "array",
       items: {
