@@ -9,14 +9,27 @@ type TypeWrapper =
   | t.ParenthesizedExpression;
 
 function isTypeWrapper(node: t.Node): node is TypeWrapper {
+  const { type } = node;
   return (
-    t.isTSAsExpression(node) ||
-    t.isTSSatisfiesExpression(node) ||
-    t.isTSNonNullExpression(node) ||
-    t.isTSTypeAssertion(node) ||
-    t.isTSInstantiationExpression(node) ||
-    t.isParenthesizedExpression(node)
+    type === "TSAsExpression" ||
+    type === "TSSatisfiesExpression" ||
+    type === "TSNonNullExpression" ||
+    type === "TSTypeAssertion" ||
+    type === "TSInstantiationExpression" ||
+    type === "ParenthesizedExpression"
   );
+}
+
+/** Whether the node or any receiver in its method chain is wrapped. */
+function hasTypeWrapper(node: t.Node): boolean {
+  let current = node;
+  while (!isTypeWrapper(current)) {
+    if (current.type !== "CallExpression" || current.callee.type !== "MemberExpression") {
+      return false;
+    }
+    current = current.callee.object;
+  }
+  return true;
 }
 
 /**
@@ -26,6 +39,11 @@ function isTypeWrapper(node: t.Node): node is TypeWrapper {
  * Nodes are cloned only where a wrapper is removed.
  */
 export function stripTypeWrappers<T extends t.Node>(node: T): T | t.Expression {
+  // Runs for every converted node, and almost none are wrapped.
+  if (!hasTypeWrapper(node)) {
+    return node;
+  }
+
   let current: t.Node = node;
   while (isTypeWrapper(current)) {
     current = current.expression;

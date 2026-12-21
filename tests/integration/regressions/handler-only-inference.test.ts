@@ -24,7 +24,8 @@ function generate(fixturePath: string) {
   return generateFixtureSpec({ fixturePath, openapiVersion: "3.1" });
 }
 
-describe("handler-only inference (no JSDoc)", () => {
+// Type-checked fixtures take 3-4s under coverage in CI, too close to the 5s default.
+describe("handler-only inference (no JSDoc)", { timeout: 30_000 }, () => {
   it("infers Hono call-expression handlers, including concise arrow bodies", async () => {
     const { project, spec } = generate(honoFixture);
 

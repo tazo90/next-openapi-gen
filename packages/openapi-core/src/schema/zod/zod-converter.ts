@@ -1217,9 +1217,12 @@ export class ZodSchemaConverter {
         }
         continue;
       }
-      inlinedProperties.push(
-        t.isObjectProperty(prop) ? { ...prop, value: stripTypeWrappers(prop.value) } : prop,
-      );
+      if (t.isObjectProperty(prop)) {
+        const value = stripTypeWrappers(prop.value);
+        inlinedProperties.push(value === prop.value ? prop : { ...prop, value });
+      } else {
+        inlinedProperties.push(prop);
+      }
     }
 
     inlinedProperties.forEach((prop, index) => {
