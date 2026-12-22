@@ -1,0 +1,102 @@
+{
+  "configPath": "/private/var/folders/b8/j3q_99b94wx317s8w5qppfh00000gn/T/nxog-fixture-PGjW9Y/next.openapi.json",
+  "outputFile": "/private/var/folders/b8/j3q_99b94wx317s8w5qppfh00000gn/T/nxog-fixture-PGjW9Y/public/openapi.json",
+  "diagnostics": [
+    {
+      "code": "missing-path-params-type",
+      "severity": "warning",
+      "message": "Route /diagnostics/{id} contains path parameters id but no @path type is defined.",
+      "filePath": "src/app/api/diagnostics/[id]/route.ts",
+      "routePath": "/diagnostics/{id}",
+      "metadata": {
+        "pathParams": ["id"],
+        "suggestedFix": "Add @path <SchemaName>, validate context.params in the handler, or export matching <paramName>Schema helpers."
+      }
+    },
+    {
+      "code": "missing-path-params-type",
+      "severity": "warning",
+      "message": "Route /diagnostics/{id} contains path parameters id but no @path type is defined.",
+      "filePath": "src/app/api/diagnostics/[id]/route.ts",
+      "routePath": "/diagnostics/{id}",
+      "metadata": {
+        "pathParams": ["id"],
+        "suggestedFix": "Add @path <SchemaName>, validate context.params in the handler, or export matching <paramName>Schema helpers."
+      }
+    },
+    {
+      "code": "type-resolution-fallback",
+      "severity": "info",
+      "message": "Unrecognized TypeScript type node; emitting object schema.",
+      "filePath": "/private/var/folders/b8/j3q_99b94wx317s8w5qppfh00000gn/T/nxog-fixture-PGjW9Y/src/schemas/auth-service.ts",
+      "metadata": {
+        "nodeType": "FunctionDeclaration",
+        "suggestedFix": "Use an exported named interface/type or add an explicit schema annotation."
+      }
+    },
+    {
+      "code": "inferred-path-params",
+      "severity": "info",
+      "message": "Inferred path parameter schema from handler validation: organizationParamsSchema",
+      "routePath": "/organizations/{organizationId}",
+      "metadata": {
+        "schemaName": "organizationParamsSchema"
+      }
+    },
+    {
+      "code": "inferred-query-params",
+      "severity": "info",
+      "message": "Inferred query parameter schema from handler validation: SearchQuerySchema",
+      "routePath": "/search",
+      "metadata": {
+        "schemaName": "SearchQuerySchema"
+      }
+    },
+    {
+      "code": "inferred-body",
+      "severity": "info",
+      "message": "Inferred request body schema from handler validation: SearchRequestBodySchema",
+      "routePath": "/search",
+      "metadata": {
+        "schemaName": "SearchRequestBodySchema"
+      }
+    },
+    {
+      "code": "multipart-missing-body-schema",
+      "severity": "warning",
+      "message": "Route declares @requestContentType multipart/form-data without @requestBody; using the default file-only multipart request body.",
+      "routePath": "/uploads/logo"
+    }
+  ],
+  "performance": {
+    "prepareTemplateMs": 0.055209000001923414,
+    "loadCustomFragmentsMs": 0.0003329999999550637,
+    "prepareDocumentMs": 0.05554200000187848,
+    "scanRouteFilesMs": 1.2963749999980791,
+    "deriveRoutePathMs": 0.14600100000097882,
+    "filterRouteCandidatesMs": 0.00745900000401889,
+    "sourcePrecheckMs": 0.7010430000009364,
+    "readRouteFilesMs": 0.548040999998193,
+    "parseRouteFilesMs": 5.247627999986435,
+    "analyzeRouteFilesMs": 5.495585000000574,
+    "typescriptResponseInferenceMs": 0,
+    "processRouteFilesMs": 10.86045799999556,
+    "registerRouteMs": 29.930043000003934,
+    "getSchemaContentMs": 16.576374999993277,
+    "createRequestParamsMs": 0.18904000000839005,
+    "createRequestBodyMs": 0,
+    "processResponsesMs": 12.412836999996216,
+    "createResponseSchemaMs": 0,
+    "buildOperationsMs": 32.291833999996015,
+    "sortAndMergePathsMs": 0.150166999999783,
+    "buildPathsMs": 0.150166999999783,
+    "defaultComponentsAndErrorsMs": 0.03916599999865866,
+    "mergeSchemasMs": 0.1726669999989099,
+    "zodPreScanMs": 11.501082999999198,
+    "zodPreprocessMs": 1.7655430000086199,
+    "zodConvertMs": 17.210456000018894,
+    "finalizeDocumentMs": 1.364625000001979,
+    "totalMs": 60.5479579999992,
+    "scanRoutesMs": 44.448666999989655
+  }
+}

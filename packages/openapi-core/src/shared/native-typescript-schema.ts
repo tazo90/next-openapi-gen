@@ -1,3 +1,8 @@
+import {
+  getLeadingJsDocPropertyOptions,
+  mergePropertyOptions,
+} from "../schema/typescript/helpers.js";
+import { buildCheckerUnionSchema } from "./checker-union-schema.js";
 import type {
   NativeCheckerApi,
   NativeFlagTable,
@@ -91,7 +96,7 @@ export function typeToOpenApiSchema(
   type: NativeType,
   checker: NativeCheckerApi,
   project: NativeProjectApi,
-  seen: Set<string>,
+  stack: Set<string>,
   host: NativeSchemaHost,
 ): OpenAPIDefinition {
   if (isDateType(type, checker)) {
@@ -117,21 +122,41 @@ export function typeToOpenApiSchema(
     type = apparentType;
   }
 
-  const seenKey = checker.typeToString(type);
-  if (seen.has(seenKey)) {
-    return { type: "object" };
-  }
-
+  // `stack` holds the types currently being expanded, so it stops real recursion but
+  // lets a type used by two sibling properties expand both times. Primitives cannot
+  // recurse and never go on it.
   const trivialFlags =
     primitiveLikeFlags |
     (typeFlags.Any ?? 0) |
     (typeFlags.Never ?? 0) |
     (typeFlags.Unknown ?? 0) |
     (typeFlags.Void ?? 0);
-  if (!(type.flags & trivialFlags)) {
-    seen.add(seenKey);
+  const tracked = !(type.flags & trivialFlags);
+  const stackKey = checker.typeToString(type);
+  if (tracked) {
+    if (stack.has(stackKey)) {
+      return { type: "object" };
+    }
+    stack.add(stackKey);
   }
 
+  try {
+    return convertNativeType(type, checker, project, stack, host);
+  } finally {
+    if (tracked) {
+      stack.delete(stackKey);
+    }
+  }
+}
+
+function convertNativeType(
+  type: NativeType,
+  checker: NativeCheckerApi,
+  project: NativeProjectApi,
+  stack: Set<string>,
+  host: NativeSchemaHost,
+): OpenAPIDefinition {
+  const typeFlags = host.typeFlags;
   if (isNativeStringLiteralType(type, typeFlags)) {
     return { type: "string", enum: [String(type.value)] };
   }
@@ -162,7 +187,7 @@ export function typeToOpenApiSchema(
   }
 
   if (isNativeUnionType(type, typeFlags)) {
-    return convertNativeUnionType(type, checker, project, seen, host);
+    return convertNativeUnionType(type, checker, project, stack, host);
   }
 
   if (isNativeTupleType(type, checker, host.objectFlags)) {
@@ -170,7 +195,7 @@ export function typeToOpenApiSchema(
     return {
       type: "array",
       prefixItems: itemTypes.map((itemType) =>
-        typeToOpenApiSchema(itemType, checker, project, seen, host),
+        typeToOpenApiSchema(itemType, checker, project, stack, host),
       ),
       items: false,
       minItems: itemTypes.length,
@@ -183,14 +208,14 @@ export function typeToOpenApiSchema(
     return {
       type: "array",
       items: elementType
-        ? typeToOpenApiSchema(elementType, checker, project, seen, host)
+        ? typeToOpenApiSchema(elementType, checker, project, stack, host)
         : { type: "object" },
     };
   }
 
   const properties = checker.getPropertiesOfType(type);
   if (properties.length > 0) {
-    return convertNativeObjectType(checker, project, seen, host, properties);
+    return convertNativeObjectType(checker, project, stack, host, properties);
   }
 
   const indexInfos = checker.getIndexInfosOfType(type);
@@ -200,7 +225,7 @@ export function typeToOpenApiSchema(
   if (numberIndexInfo) {
     return {
       type: "array",
-      items: typeToOpenApiSchema(numberIndexInfo.valueType, checker, project, seen, host),
+      items: typeToOpenApiSchema(numberIndexInfo.valueType, checker, project, stack, host),
     };
   }
 
@@ -214,7 +239,7 @@ export function typeToOpenApiSchema(
         stringIndexInfo.valueType,
         checker,
         project,
-        seen,
+        stack,
         host,
       ),
     };
@@ -227,55 +252,35 @@ function convertNativeUnionType(
   type: NativeType,
   checker: NativeCheckerApi,
   project: NativeProjectApi,
-  seen: Set<string>,
+  stack: Set<string>,
   host: NativeSchemaHost,
 ): OpenAPIDefinition {
   const typeFlags = host.typeFlags;
   const unionTypes = type.getTypes?.() ?? [];
+  // `undefined` / `void` only mark a property optional (`page?: number` is
+  // `number | undefined` to the checker); `required` already carries that.
   const nullable = unionTypes.some((member) => Boolean(member.flags & (typeFlags.Null ?? 0)));
-  const nonNullTypes = unionTypes.filter((member) => !(member.flags & (typeFlags.Null ?? 0)));
-  const allLiterals = nonNullTypes.every(
-    (member) =>
-      isNativeStringLiteralType(member, typeFlags) ||
-      isNativeNumberLiteralType(member, typeFlags) ||
-      Boolean(member.flags & (typeFlags.BooleanLiteral ?? 0)),
+  const absentFlags = (typeFlags.Null ?? 0) | (typeFlags.Undefined ?? 0) | (typeFlags.Void ?? 0);
+  const valueTypes = unionTypes.filter((member) => !(member.flags & absentFlags));
+  return buildCheckerUnionSchema(
+    valueTypes.map((member) => ({
+      literal: isNativeStringLiteralType(member, typeFlags)
+        ? { value: String(member.value) }
+        : isNativeNumberLiteralType(member, typeFlags)
+          ? { value: Number(member.value) }
+          : member.flags & (typeFlags.BooleanLiteral ?? 0)
+            ? { value: checker.typeToString(member) === "true" }
+            : undefined,
+      convert: () => typeToOpenApiSchema(member, checker, project, stack, host),
+    })),
+    nullable,
   );
-  if (allLiterals && nonNullTypes.length > 0) {
-    const enumValues = nonNullTypes.map((member) => {
-      if (isNativeStringLiteralType(member, typeFlags)) {
-        return String(member.value);
-      }
-
-      if (isNativeNumberLiteralType(member, typeFlags)) {
-        return Number(member.value);
-      }
-
-      return checker.typeToString(member) === "true";
-    });
-    const valueType = typeof enumValues[0];
-    return {
-      type: valueType === "number" ? "number" : valueType === "boolean" ? "boolean" : "string",
-      enum: enumValues,
-      ...(nullable ? { nullable: true } : {}),
-    };
-  }
-
-  if (nullable && nonNullTypes.length === 1 && nonNullTypes[0]) {
-    return {
-      ...typeToOpenApiSchema(nonNullTypes[0], checker, project, seen, host),
-      nullable: true,
-    };
-  }
-
-  return {
-    oneOf: nonNullTypes.map((member) => typeToOpenApiSchema(member, checker, project, seen, host)),
-  };
 }
 
 function convertNativeObjectType(
   checker: NativeCheckerApi,
   project: NativeProjectApi,
-  seen: Set<string>,
+  stack: Set<string>,
   host: NativeSchemaHost,
   properties: readonly NativeSymbol[],
 ): OpenAPIDefinition {
@@ -294,12 +299,9 @@ function convertNativeObjectType(
       checker.getTypeOfSymbol(property) ??
       checker.getTypeOfSymbolAtLocation(property, propertyDeclaration);
     if (propertyType) {
-      schemaProperties[property.name] = typeToOpenApiSchema(
-        propertyType,
-        checker,
-        project,
-        seen,
-        host,
+      schemaProperties[property.name] = mergePropertyOptions(
+        typeToOpenApiSchema(propertyType, checker, project, stack, host),
+        getNativeJsDocPropertyOptions(propertyDeclaration, project),
       );
     }
     if (!(property.flags & (host.symbolFlags.Optional ?? 0))) {
@@ -310,4 +312,13 @@ function convertNativeObjectType(
   return required.length > 0
     ? { type: "object", properties: schemaProperties, required }
     : { type: "object", properties: schemaProperties };
+}
+
+/** The JSDoc block above a property, read from the program's copy of its source file. */
+function getNativeJsDocPropertyOptions(
+  declaration: NativeNode,
+  project: NativeProjectApi,
+): ReturnType<typeof getLeadingJsDocPropertyOptions> {
+  const text = project.program.getSourceFile(declaration.getSourceFile().fileName)?.text;
+  return text ? getLeadingJsDocPropertyOptions(text, declaration.pos) : {};
 }

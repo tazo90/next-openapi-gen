@@ -1,7 +1,8 @@
 import type * as ts from "typescript";
 
+import { checkerTypeToOpenApiSchema } from "../shared/classic-typescript-schema.js";
 import { logger } from "../shared/logger.js";
-import type { Diagnostic, InferredResponseDefinition, OpenApiSchemaLike } from "../shared/types.js";
+import type { Diagnostic, InferredResponseDefinition } from "../shared/types.js";
 import { getTypeScriptAdapter, getTypeScriptProject } from "../shared/typescript-project.js";
 import {
   isTypeScriptUnavailableError,
@@ -113,21 +114,44 @@ function getExportNodeMap(sourceFile: ts.SourceFile, ts: TypeScriptRuntime): Map
   }
 
   const exportNodes = new Map<string, ts.Node>();
+  const localNodes = new Map<string, ts.Node>();
   for (const statement of sourceFile.statements) {
-    if (
-      ts.isFunctionDeclaration(statement) &&
-      statement.name?.text &&
-      hasExportModifier(statement, ts)
-    ) {
-      exportNodes.set(statement.name.text, statement);
+    if (ts.isFunctionDeclaration(statement) && statement.name?.text) {
+      localNodes.set(statement.name.text, statement);
+      if (hasExportModifier(statement, ts)) {
+        exportNodes.set(statement.name.text, statement);
+      }
       continue;
     }
 
-    if (ts.isVariableStatement(statement) && hasExportModifier(statement, ts)) {
+    if (ts.isVariableStatement(statement)) {
+      const isExported = hasExportModifier(statement, ts);
       for (const declaration of statement.declarationList.declarations) {
         if (ts.isIdentifier(declaration.name)) {
-          exportNodes.set(declaration.name.text, declaration);
+          localNodes.set(declaration.name.text, declaration);
+          if (isExported) {
+            exportNodes.set(declaration.name.text, declaration);
+          }
         }
+      }
+    }
+  }
+
+  // `export { handler as GET }` points at a local declaration.
+  for (const statement of sourceFile.statements) {
+    if (
+      !ts.isExportDeclaration(statement) ||
+      statement.moduleSpecifier ||
+      !statement.exportClause ||
+      !ts.isNamedExports(statement.exportClause)
+    ) {
+      continue;
+    }
+
+    for (const element of statement.exportClause.elements) {
+      const localNode = localNodes.get((element.propertyName ?? element.name).text);
+      if (localNode) {
+        exportNodes.set(element.name.text, localNode);
       }
     }
   }
@@ -316,7 +340,7 @@ function inferResponseFromSignature(
   const genericResponseType = checker.getTypeArguments(returnType as ts.TypeReference)[0];
   if (genericResponseType && isGenericInstantiation(genericResponseType, checker, ts)) {
     return {
-      schema: typeToOpenApiSchema(genericResponseType, checker, new Set<string>(), ts),
+      schema: checkerTypeToOpenApiSchema(genericResponseType, checker, ts),
       source: "typescript",
     };
   }
@@ -427,13 +451,10 @@ function toSchemaCandidate(
   type: ts.Type,
   checker: ts.TypeChecker,
   ts: TypeScriptRuntime,
-): Pick<InferredResponseDefinition, "typeName" | "schema"> {
+): Pick<InferredResponseDefinition, "typeName" | "schema" | "fallbackSchema"> {
+  const schema = checkerTypeToOpenApiSchema(type, checker, ts);
   const typeName = extractNamedType(type, checker, ts);
-  if (typeName) {
-    return { typeName };
-  }
-
-  return { schema: typeToOpenApiSchema(type, checker, new Set<string>(), ts) };
+  return typeName ? { typeName, fallbackSchema: schema } : { schema };
 }
 
 function extractNamedResponseType(
@@ -498,129 +519,6 @@ function extractNamedType(
   }
 
   return undefined;
-}
-
-function typeToOpenApiSchema(
-  type: ts.Type,
-  checker: ts.TypeChecker,
-  seen: Set<string>,
-  ts: TypeScriptRuntime,
-): OpenApiSchemaLike {
-  // Guard against recursive object types
-  const seenKey = checker.typeToString(type);
-  if (seen.has(seenKey)) {
-    return { type: "object" };
-  }
-  seen.add(seenKey);
-
-  try {
-    if (type.isStringLiteral()) {
-      return { type: "string", enum: [type.value] };
-    }
-    if (type.isNumberLiteral()) {
-      return { type: "number", enum: [type.value] };
-    }
-    if (type.flags & ts.TypeFlags.BooleanLiteral) {
-      return {
-        type: "boolean",
-        enum: [checker.typeToString(type) === "true"],
-      };
-    }
-    if (type.flags & ts.TypeFlags.TemplateLiteral) {
-      return { type: "string" };
-    }
-    if (type.flags & ts.TypeFlags.StringLike) {
-      return { type: "string" };
-    }
-    if (type.flags & ts.TypeFlags.NumberLike) {
-      return { type: "number" };
-    }
-    if (type.flags & ts.TypeFlags.BooleanLike) {
-      return { type: "boolean" };
-    }
-    if (type.flags & ts.TypeFlags.Null) {
-      return { type: "null" };
-    }
-
-    if (type.isUnion()) {
-      const nullable = type.types.some((member) => member.flags & ts.TypeFlags.Null);
-      const nonNullTypes = type.types.filter((member) => !(member.flags & ts.TypeFlags.Null));
-      const soleNonNullType = nonNullTypes[0];
-      if (nullable && soleNonNullType && nonNullTypes.length === 1) {
-        return {
-          ...typeToOpenApiSchema(soleNonNullType, checker, seen, ts),
-          nullable: true,
-        };
-      }
-
-      return {
-        oneOf: nonNullTypes.map((member) => typeToOpenApiSchema(member, checker, seen, ts)),
-      };
-    }
-
-    if (checker.isTupleType(type)) {
-      const itemTypes = checker.getTypeArguments(type as ts.TypeReference);
-      return {
-        type: "array",
-        prefixItems: itemTypes.map((itemType) => typeToOpenApiSchema(itemType, checker, seen, ts)),
-        items: false,
-        minItems: itemTypes.length,
-        maxItems: itemTypes.length,
-      };
-    }
-
-    if (checker.isArrayType(type)) {
-      const elementType = checker.getTypeArguments(type as ts.TypeReference)[0];
-      return {
-        type: "array",
-        items: elementType
-          ? typeToOpenApiSchema(elementType, checker, seen, ts)
-          : { type: "object" },
-      };
-    }
-
-    const properties = checker.getPropertiesOfType(type);
-    if (properties.length > 0) {
-      const schemaProperties: Record<string, OpenApiSchemaLike> = {};
-      const required: string[] = [];
-
-      properties.forEach((property) => {
-        const propertyDeclaration = property.valueDeclaration || property.declarations?.[0];
-        if (!propertyDeclaration) {
-          return;
-        }
-
-        const propertyType = checker.getTypeOfSymbolAtLocation(property, propertyDeclaration);
-        schemaProperties[property.getName()] = typeToOpenApiSchema(propertyType, checker, seen, ts);
-        if (!(property.flags & ts.SymbolFlags.Optional)) {
-          required.push(property.getName());
-        }
-      });
-
-      return required.length > 0
-        ? {
-            type: "object",
-            properties: schemaProperties,
-            required,
-          }
-        : {
-            type: "object",
-            properties: schemaProperties,
-          };
-    }
-
-    const stringIndexType = type.getStringIndexType();
-    if (stringIndexType) {
-      return {
-        type: "object",
-        additionalProperties: typeToOpenApiSchema(stringIndexType, checker, seen, ts),
-      };
-    }
-
-    return { type: "object" };
-  } finally {
-    seen.delete(seenKey);
-  }
 }
 
 function unwrapPromiseType(type: ts.Type, checker: ts.TypeChecker): ts.Type {

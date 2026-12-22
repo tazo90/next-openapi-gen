@@ -271,7 +271,7 @@ describe.sequential("OpenApiGenerator integration flow", () => {
           type: "object",
         },
         CurrentUserResponse: {
-          oneOf: expect.any(Array),
+          anyOf: expect.any(Array),
         },
         PostResponse: {
           type: "object",
@@ -288,7 +288,7 @@ describe.sequential("OpenApiGenerator integration flow", () => {
           (entry) =>
             entry.code === "missing-path-params-type" && entry.routePath === "/diagnostics/{id}",
         ),
-      ).toHaveLength(2);
+      ).toHaveLength(1);
 
       const pathKeys = Object.keys(spec.paths ?? {});
       expect(pathKeys.indexOf("/reports")).toBeLessThan(pathKeys.indexOf("/reports/{id}/summary"));
@@ -370,7 +370,7 @@ describe.sequential("OpenApiGenerator integration flow", () => {
         content: {
           "application/json": {
             schema: {
-              $ref: "#/components/schemas/PaginatedResponse<Order>",
+              $ref: "#/components/schemas/PaginatedResponse_Order_",
             },
           },
         },

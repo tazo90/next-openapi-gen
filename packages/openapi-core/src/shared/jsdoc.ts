@@ -24,6 +24,7 @@ const EXTERNAL_DOCS_TAG_RE = /^\s*\*?\s*@externalDocs\s+([^\n\r]+)/m;
 const SECURITY_TAG_RE = /^\s*\*?\s*@security\s+([^\n\r]+)/gm;
 const RESPONSE_HEADER_TAG_RE = /^\s*\*?\s*@responseHeader\s+([^\n\r]+)/gm;
 const LINK_TAG_RE = /^\s*\*?\s*@link\s+([^\n\r]+)/gm;
+const VENDOR_EXTENSION_TAG_RE = /^\s*\*?\s*@(x-[\w.-]+)[ \t]*([^\n\r]*)/gm;
 const CALLBACK_TAG_RE = /^\s*\*?\s*@callback\s+([^\n\r]+)/gm;
 const OPENAPI_OVERRIDE_RE = /@openapi-override\s+(\{[\s\S]*?\})\s*(?=(?:\n\s*(?:\*\s*)?@|\n?$))/;
 const QUERYSTRING_TAG_RE = /@querystring\s+([^\s]+)(?:\s+as\s+(\S+))?/m;
@@ -51,7 +52,13 @@ function getCachedRegex(cache: Map<string, RegExp>, key: string, create: () => R
 }
 
 export function extractJSDocComments(path: NodePath, filePath?: string): DataTypes {
-  const comments = path.node.leadingComments;
+  return extractJSDocFromComments(path.node.leadingComments, filePath);
+}
+
+export function extractJSDocFromComments(
+  comments: readonly t.Comment[] | null | undefined,
+  filePath?: string,
+): DataTypes {
   const result = createEmptyDataTypes();
 
   if (comments) {
@@ -264,6 +271,11 @@ export function parseJSDocBlock(commentValue: string, filePath?: string): DataTy
   const callbacks = parseCallbackTags(normalizedComment);
   if (callbacks.length > 0) {
     result.callbacks = callbacks;
+  }
+
+  const extensions = parseVendorExtensionTags(normalizedComment);
+  if (extensions) {
+    result.extensions = extensions;
   }
 
   const override = parseOpenApiOverrideTag(normalizedComment);
@@ -576,6 +588,54 @@ function parseCallbackTags(commentValue: string): import("./types.js").JSDocCall
   return callbacks;
 }
 
+/**
+ * `@x-<name> <value>` adds an OpenAPI specification extension to the operation. The value is
+ * JSON when it parses, a list when it has commas, otherwise a string; a bare tag is `true`.
+ * Repeated tags merge: objects shallowly, anything else into one array.
+ */
+function parseVendorExtensionTags(commentValue: string): Record<string, JsonValue> | undefined {
+  let extensions: Record<string, JsonValue> | undefined;
+  for (const match of commentValue.matchAll(VENDOR_EXTENSION_TAG_RE)) {
+    const name = match[1] as string;
+    const value = parseVendorExtensionValue((match[2] as string).trim());
+    extensions ??= {};
+    extensions[name] =
+      name in extensions ? mergeVendorExtensionValues(extensions[name] as JsonValue, value) : value;
+  }
+  return extensions;
+}
+
+function parseVendorExtensionValue(raw: string): JsonValue {
+  if (!raw) {
+    return true;
+  }
+  try {
+    return JSON.parse(raw) as JsonValue;
+  } catch {
+    if (raw.includes(",")) {
+      return raw
+        .split(",")
+        .map((entry) => entry.trim())
+        .filter(Boolean);
+    }
+    return raw;
+  }
+}
+
+function mergeVendorExtensionValues(existing: JsonValue, next: JsonValue): JsonValue {
+  if (isJsonObject(existing) && isJsonObject(next)) {
+    return { ...existing, ...next };
+  }
+  return [
+    ...(Array.isArray(existing) ? existing : [existing]),
+    ...(Array.isArray(next) ? next : [next]),
+  ];
+}
+
+function isJsonObject(value: JsonValue): value is { [key: string]: JsonValue } {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export function parseOpenApiOverrideTag(
   commentValue: string,
 ): Record<string, JsonValue> | undefined {
@@ -765,6 +825,30 @@ function mergeJSDocData(target: DataTypes, source: DataTypes): void {
 
 export function cleanComment(commentValue: string): string {
   return commentValue.replace(COMMENT_STAR_RE, "").trim();
+}
+
+/**
+ * The prose of the last JSDoc block (`/** ... *\/`) in `comments`: every line before the
+ * first `@tag`. Line comments and plain block comments are implementation notes and are
+ * ignored. Returns `undefined` when there is no such prose.
+ */
+export function extractDescriptionFromComments(
+  comments: ReadonlyArray<{ type: string; value: string }> | null | undefined,
+): string | undefined {
+  const jsdoc = comments?.findLast(
+    (comment) => comment.type === "CommentBlock" && comment.value.startsWith("*"),
+  );
+  if (!jsdoc) return undefined;
+
+  const lines: string[] = [];
+  for (const rawLine of jsdoc.value.split(/\r?\n/)) {
+    const line = rawLine.replace(/^\s*\*+ ?/, "").trimEnd();
+    if (line.trimStart().startsWith("@")) break;
+    lines.push(line);
+  }
+
+  const description = lines.join("\n").trim();
+  return description.length > 0 ? description : undefined;
 }
 
 export function extractInternalFlagFromComments(

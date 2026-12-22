@@ -2,12 +2,12 @@ import fs from "fs";
 import path from "path";
 
 import * as t from "@babel/types";
-import type * as ts from "typescript";
 
 import type { GenerationPerformanceProfile } from "../../core/performance.js";
 import type { SharedGenerationRuntime } from "../../core/runtime.js";
 import type { DiagnosticsCollector } from "../../diagnostics/collector.js";
 import { traverse } from "../../shared/babel-traverse.js";
+import { checkerTypeToOpenApiSchema } from "../../shared/classic-typescript-schema.js";
 import { IGNORED_SOURCE_DIRECTORIES } from "../../shared/ignored-directories.js";
 import { logger } from "../../shared/logger.js";
 import { parseTypeScriptFile } from "../../shared/parse-typescript.js";
@@ -21,9 +21,7 @@ import type {
   ParamSchema,
   SchemaType,
 } from "../../shared/types.js";
-import { isDateType } from "../../shared/typescript-adapter.js";
 import { getTypeScriptAdapter, getTypeScriptProject } from "../../shared/typescript-project.js";
-import type { TypeScriptRuntime } from "../../shared/typescript-runtime.js";
 import { processCustomSchemaFiles } from "../core/custom-schema-file-processor.js";
 import { CustomSchemaProcessor } from "../core/custom-schema-processor.js";
 import { mergeSchemaDefinitionLayers } from "../core/schema-definition-processor.js";
@@ -40,6 +38,7 @@ import {
   detectContentType,
   extractKeysFromLiteralType,
   getExampleForParam,
+  getPropertyKeyName,
   getPropertyOptions,
   mergePropertyOptions,
   getSchemaProcessorErrorMessage,
@@ -47,6 +46,7 @@ import {
   normalizeSchemaTypes,
   parseGenericTypeString,
   splitGenericTypeArguments,
+  toSchemaComponentName,
 } from "./helpers.js";
 import {
   createDefaultPathParamsSchema,
@@ -368,6 +368,20 @@ export class SchemaProcessor {
     );
   }
 
+  /**
+   * Whether some schema source can produce `schemaName`: a `schemaDir` declaration,
+   * an already resolved or custom schema, or a type a `schemaDir` file imports (resolved
+   * through the checker). Checks without resolving, so an unknown name never ends up
+   * as an empty component.
+   */
+  public canResolveSchemaName(schemaName: string): boolean {
+    return (
+      this.hasSchemaCandidate(schemaName) ||
+      this.typeToFileIndex.has(schemaName) ||
+      Boolean(this.customSchemaProcessor.resolveSchema(schemaName))
+    );
+  }
+
   private scanAllSchemaDirs(schemaName: string) {
     this.ensureSchemaIndex();
 
@@ -375,6 +389,31 @@ export class SchemaProcessor {
     for (const filePath of candidateFiles) {
       this.processSchemaFile(filePath, schemaName);
       if (this.openapiDefinitions[schemaName]) {
+        return;
+      }
+    }
+  }
+
+  /**
+   * Collect a declaration into `typeDefinitions` without resolving it into a component.
+   * Used for the base of an instantiated generic, which only resolves with arguments.
+   */
+  private collectSchemaDeclaration(schemaName: string): void {
+    this.ensureSchemaIndex();
+    const candidateFiles = this.schemaDefinitionIndex[schemaName] ?? this.schemaFiles!;
+    for (const filePath of candidateFiles) {
+      try {
+        const ast = this.getParsedSchemaFile(filePath);
+        this.currentFilePath = path.normalize(filePath);
+        this.collectImports(ast, filePath);
+        this.collectTypeDefinitions(ast, schemaName, filePath);
+      } catch (error) {
+        logger.error(
+          `Error processing schema file ${filePath} for schema ${schemaName}: ${getSchemaProcessorErrorMessage(error)}`,
+        );
+        continue;
+      }
+      if (this.typeDefinitions[schemaName]) {
         return;
       }
     }
@@ -734,9 +773,9 @@ export class SchemaProcessor {
         t.isTSInterfaceDeclaration(typeNode)
       ) {
         const properties: Record<string, any> = {};
-        const required: string[] = [];
+        const required = new Set<string>();
 
-        // Handle interface extends clause
+        // `interface B extends A` inherits A's properties and its required keys.
         if (
           t.isTSInterfaceDeclaration(typeNode) &&
           typeNode.extends &&
@@ -747,54 +786,55 @@ export class SchemaProcessor {
             if (extendedSchema.properties) {
               Object.assign(properties, extendedSchema.properties);
             }
+            extendedSchema.required?.forEach((key) => required.add(key));
           });
         }
 
         // Get members from interface declaration body or direct members
         const members = t.isTSInterfaceDeclaration(typeNode)
           ? typeNode.body.body
-          : (typeNode as any).members;
+          : t.isTSInterfaceBody(typeNode)
+            ? typeNode.body
+            : typeNode.members;
 
-        if (members) {
-          let additionalProperties: OpenAPIDefinition | boolean | undefined;
-          (members || []).forEach((member: any) => {
-            if (t.isTSPropertySignature(member) && t.isIdentifier(member.key)) {
-              const propName = member.key.name;
-              const options = getPropertyOptions(member, this.contentType);
+        let additionalProperties: OpenAPIDefinition | boolean | undefined;
+        (members || []).forEach((member: any) => {
+          if (t.isTSPropertySignature(member)) {
+            const propName = getPropertyKeyName(member);
+            if (propName === null) return;
 
-              const property = mergePropertyOptions(
-                this.resolveTSNodeType(member.typeAnnotation?.typeAnnotation),
-                options,
-              );
+            const property = mergePropertyOptions(
+              this.resolveTSNodeType(member.typeAnnotation?.typeAnnotation),
+              getPropertyOptions(member),
+            );
+            if (member.readonly === true) property.readOnly = true;
 
-              applyPropertyOpenApiOverride(member, property);
-              properties[propName] = property;
-              if (!member.optional) {
-                required.push(propName);
-              }
-              return;
+            applyPropertyOpenApiOverride(member, property);
+            properties[propName] = property;
+            // A redeclared member decides for itself whether the key is required.
+            if (member.optional) {
+              required.delete(propName);
+            } else {
+              required.add(propName);
             }
-
-            if (t.isTSIndexSignature(member)) {
-              additionalProperties = member.typeAnnotation?.typeAnnotation
-                ? this.resolveTSNodeType(member.typeAnnotation.typeAnnotation)
-                : true;
-            }
-          });
-
-          const result: OpenAPIDefinition = { type: "object", properties };
-          if (required.length > 0) {
-            result.required = required;
+            return;
           }
-          if (additionalProperties !== undefined) {
-            result.additionalProperties = additionalProperties;
+
+          if (t.isTSIndexSignature(member)) {
+            additionalProperties = member.typeAnnotation?.typeAnnotation
+              ? this.resolveTSNodeType(member.typeAnnotation.typeAnnotation)
+              : true;
           }
-          return result;
+        });
+
+        const result: OpenAPIDefinition = { type: "object", properties };
+        if (required.size > 0) {
+          result.required = [...required];
         }
-
-        return required.length > 0
-          ? { type: "object", properties, required }
-          : { type: "object", properties };
+        if (additionalProperties !== undefined) {
+          result.additionalProperties = additionalProperties;
+        }
+        return result;
       }
 
       if (t.isTSArrayType(typeNode)) {
@@ -963,209 +1003,13 @@ export class SchemaProcessor {
         targetSymbol.flags & (ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Interface)
           ? project.checker.getDeclaredTypeOfSymbol(targetSymbol)
           : project.checker.getTypeAtLocation(declaration);
-      return this.typeScriptTypeToOpenApiSchema(
-        resolvedType,
-        project.checker,
-        new Set<string>(),
-        ts,
-      );
+      return checkerTypeToOpenApiSchema(resolvedType, project.checker, ts);
     } catch (error) {
       logger.debug(
         `TypeScript checker fallback failed for ${typeName}: ${getSchemaProcessorErrorMessage(error)}`,
       );
       return null;
     }
-  }
-
-  private typeScriptTypeToOpenApiSchema(
-    type: ts.Type,
-    checker: ts.TypeChecker,
-    seen: Set<string>,
-    ts: TypeScriptRuntime,
-  ): OpenAPIDefinition {
-    if (isDateType(type, checker)) {
-      return { type: "string", format: "date-time" };
-    }
-
-    const primitiveLikeFlags =
-      ts.TypeFlags.StringLike |
-      ts.TypeFlags.NumberLike |
-      ts.TypeFlags.BooleanLike |
-      ts.TypeFlags.BooleanLiteral |
-      ts.TypeFlags.TemplateLiteral |
-      ts.TypeFlags.Null |
-      ts.TypeFlags.Undefined;
-    const apparentType = checker.getApparentType(type);
-    if (
-      !(type.flags & primitiveLikeFlags) &&
-      apparentType !== type &&
-      checker.getPropertiesOfType(apparentType).length > 0
-    ) {
-      type = apparentType;
-    }
-
-    const seenKey = checker.typeToString(type);
-    if (seen.has(seenKey)) {
-      return { type: "object" };
-    }
-
-    // Only track non-trivial types in `seen`. Primitives (string, number, boolean, null, etc.)
-    // may appear on multiple properties of the same object without being circular — adding them
-    // to `seen` would incorrectly turn their second occurrence into `{ type: "object" }`.
-    if (
-      !(
-        type.flags &
-        (primitiveLikeFlags |
-          ts.TypeFlags.Any |
-          ts.TypeFlags.Never |
-          ts.TypeFlags.Unknown |
-          ts.TypeFlags.Void)
-      )
-    ) {
-      seen.add(seenKey);
-    }
-
-    if (type.isStringLiteral()) {
-      return { type: "string", enum: [type.value] };
-    }
-
-    if (type.isNumberLiteral()) {
-      return { type: "number", enum: [type.value] };
-    }
-
-    if (type.flags & ts.TypeFlags.BooleanLiteral) {
-      return {
-        type: "boolean",
-        enum: [checker.typeToString(type) === "true"],
-      };
-    }
-
-    if (type.flags & ts.TypeFlags.TemplateLiteral) {
-      return { type: "string" };
-    }
-
-    if (type.flags & ts.TypeFlags.StringLike) {
-      return { type: "string" };
-    }
-    if (type.flags & ts.TypeFlags.NumberLike) {
-      return { type: "number" };
-    }
-    if (type.flags & ts.TypeFlags.BooleanLike) {
-      return { type: "boolean" };
-    }
-    if (type.flags & ts.TypeFlags.Null) {
-      return { type: "null" };
-    }
-
-    if (type.isUnion()) {
-      const nullable = type.types.some((member) => member.flags & ts.TypeFlags.Null);
-      const nonNullTypes = type.types.filter((member) => !(member.flags & ts.TypeFlags.Null));
-      const allLiterals = nonNullTypes.every(
-        (member) =>
-          member.isStringLiteral() ||
-          member.isNumberLiteral() ||
-          Boolean(member.flags & ts.TypeFlags.BooleanLiteral),
-      );
-      if (allLiterals && nonNullTypes.length > 0) {
-        const enumValues = nonNullTypes.map((member) => {
-          if (member.isStringLiteral() || member.isNumberLiteral()) {
-            return member.value;
-          }
-          return checker.typeToString(member) === "true";
-        });
-        const valueType = typeof enumValues[0];
-        return {
-          type: valueType === "number" ? "number" : valueType === "boolean" ? "boolean" : "string",
-          enum: enumValues,
-          ...(nullable ? { nullable: true } : {}),
-        };
-      }
-
-      if (nullable && nonNullTypes.length === 1 && nonNullTypes[0]) {
-        return {
-          ...this.typeScriptTypeToOpenApiSchema(nonNullTypes[0], checker, seen, ts),
-          nullable: true,
-        };
-      }
-
-      return {
-        oneOf: nonNullTypes.map((member) =>
-          this.typeScriptTypeToOpenApiSchema(member, checker, seen, ts),
-        ),
-      };
-    }
-
-    if (checker.isTupleType(type)) {
-      const itemTypes = checker.getTypeArguments(type as ts.TypeReference);
-      return {
-        type: "array",
-        prefixItems: itemTypes.map((itemType) =>
-          this.typeScriptTypeToOpenApiSchema(itemType, checker, seen, ts),
-        ),
-        items: false,
-        minItems: itemTypes.length,
-        maxItems: itemTypes.length,
-      };
-    }
-
-    if (checker.isArrayType(type)) {
-      const elementType = checker.getTypeArguments(type as ts.TypeReference)[0];
-      return {
-        type: "array",
-        items: elementType
-          ? this.typeScriptTypeToOpenApiSchema(elementType, checker, seen, ts)
-          : { type: "object" },
-      };
-    }
-
-    const properties = checker.getPropertiesOfType(type);
-    if (properties.length > 0) {
-      const schemaProperties: Record<string, OpenAPIDefinition> = {};
-      const required: string[] = [];
-
-      properties.forEach((property) => {
-        const propertyDeclaration = property.valueDeclaration || property.declarations?.[0];
-        if (!propertyDeclaration) {
-          return;
-        }
-
-        const propertyType = checker.getTypeOfSymbolAtLocation(property, propertyDeclaration);
-        schemaProperties[property.getName()] = this.typeScriptTypeToOpenApiSchema(
-          propertyType,
-          checker,
-          seen,
-          ts,
-        );
-        if (!(property.flags & ts.SymbolFlags.Optional)) {
-          required.push(property.getName());
-        }
-      });
-
-      return required.length > 0
-        ? { type: "object", properties: schemaProperties, required }
-        : { type: "object", properties: schemaProperties };
-    }
-
-    if (type.getNumberIndexType()) {
-      return {
-        type: "array",
-        items: this.typeScriptTypeToOpenApiSchema(type.getNumberIndexType()!, checker, seen, ts),
-      };
-    }
-
-    if (type.getStringIndexType()) {
-      return {
-        type: "object",
-        additionalProperties: this.typeScriptTypeToOpenApiSchema(
-          type.getStringIndexType()!,
-          checker,
-          seen,
-          ts,
-        ),
-      };
-    }
-
-    return { type: "object" };
   }
 
   private resolveTSNodeType(node: any): OpenAPIDefinition {
@@ -1422,6 +1266,10 @@ export class SchemaProcessor {
       return standardReferenceName;
     }
 
+    if (baseTypeName.includes("<")) {
+      return toSchemaComponentName(baseTypeName);
+    }
+
     if (this.schemaTypes.includes("zod") && this.zodSchemaConverter) {
       return this.zodSchemaConverter.getSchemaReferenceName(baseTypeName, contentType);
     }
@@ -1440,15 +1288,25 @@ export class SchemaProcessor {
   }
 
   /**
-   * Check if a type name is likely a generic type parameter (e.g., T, U, K, V)
-   * @param {string} typeName - The type name to check
-   * @returns {boolean} - True if it's likely a generic type parameter
+   * Whether `typeName` is a type parameter (the `T` in `interface Page<T>`) rather than a
+   * declared type. Decided by scope, not by spelling: a name with its own declaration
+   * (`interface TUser`) is a type, and any other name counts only when a collected
+   * generic declaration introduces it.
    */
-  private isGenericTypeParameter(typeName: string) {
-    // Common generic type parameter patterns:
-    // - Single uppercase letters (T, U, K, V, etc.)
-    // - TKey, TValue, etc.
-    return /^[A-Z]$|^T[A-Z][a-zA-Z]*$/.test(typeName);
+  private isGenericTypeParameter(typeName: string): boolean {
+    if (this.typeDefinitions[typeName] || this.schemaDefinitionIndex[typeName]?.length) {
+      return false;
+    }
+
+    return Object.values(this.typeDefinitions).some((entry) => {
+      const node = entry?.node ?? entry;
+      return Boolean(
+        node?.typeParameters?.params?.some(
+          (param: { name?: string | { name?: string } }) =>
+            (typeof param.name === "string" ? param.name : param.name?.name) === typeName,
+        ),
+      );
+    });
   }
 
   /**

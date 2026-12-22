@@ -1,7 +1,6 @@
 import * as t from "@babel/types";
 
 import type {
-  ContentType,
   JsonValue,
   OpenAPIDefinition,
   OpenApiMediaTypeDefinition,
@@ -174,6 +173,39 @@ function parsePropertyComment(
   return result;
 }
 
+/**
+ * Property options from the JSDoc block written directly above a declaration, for
+ * schemas built from the TypeScript checker, which sees the declaration's source
+ * position but not Babel's attached comments. `pos` is the declaration's full start
+ * (including leading trivia), as both compiler adapters report it.
+ */
+export function getLeadingJsDocPropertyOptions(
+  sourceText: string,
+  pos: number,
+): Omit<PropertyOptions, "required" | "nullable"> {
+  let jsDoc: string | undefined;
+  let index = pos;
+  while (index < sourceText.length) {
+    const char = sourceText[index]!;
+    if (/\s/.test(char)) {
+      index++;
+    } else if (sourceText.startsWith("//", index)) {
+      const lineEnd = sourceText.indexOf("\n", index);
+      index = lineEnd === -1 ? sourceText.length : lineEnd + 1;
+    } else if (sourceText.startsWith("/*", index)) {
+      const end = sourceText.indexOf("*/", index + 2);
+      if (end === -1) break;
+      const value = sourceText.slice(index + 2, end);
+      jsDoc = value.startsWith("*") ? value : undefined;
+      index = end + 2;
+    } else {
+      break;
+    }
+  }
+
+  return jsDoc ? parsePropertyComment(jsDoc) : {};
+}
+
 const INTEGER_FORMATS = new Set(["int32", "int64"]);
 
 /**
@@ -192,8 +224,7 @@ export function mergePropertyOptions<T extends { type?: unknown }>(
   return merged;
 }
 
-export function getPropertyOptions(node: any, contentType: ContentType): PropertyOptions {
-  const isOptional = !!node.optional;
+export function getPropertyOptions(node: any): PropertyOptions {
   const options: PropertyOptions = {};
 
   // Comment attachment in Babel's AST is asymmetric for the three styles:
@@ -225,10 +256,6 @@ export function getPropertyOptions(node: any, contentType: ContentType): Propert
   const sourceComment = leadingComment ?? trailingComment;
   if (sourceComment) {
     Object.assign(options, parsePropertyComment(sourceComment.value));
-  }
-
-  if (contentType === "body") {
-    options.nullable = isOptional;
   }
 
   return options;
@@ -680,4 +707,29 @@ export function isDateObject(node: any): boolean {
 
 export function isDateNode(node: any): boolean {
   return isDateString(node) || isDateObject(node);
+}
+
+/**
+ * The name of an interface / type literal member key: `id`, `"x-api-key"` or `1`.
+ * Computed keys (`[key]`) have no static name.
+ */
+export function getPropertyKeyName(member: { key?: unknown; computed?: boolean }): string | null {
+  const key = member.key as t.Node | undefined;
+  if (!key || member.computed) return null;
+  if (t.isIdentifier(key)) return key.name;
+  if (t.isStringLiteral(key)) return key.value;
+  if (t.isNumericLiteral(key)) return String(key.value);
+  return null;
+}
+
+/**
+ * A component key for a type expression. Keys must match `^[a-zA-Z0-9.\-_]+$`, so an
+ * instantiated generic such as `Page<TUser>` becomes `Page_TUser_` and `Page<User[]>`
+ * becomes `Page_UserArray_`. Plain names are returned unchanged.
+ */
+export function toSchemaComponentName(typeExpression: string): string {
+  return typeExpression
+    .replace(/\s+/g, "")
+    .replace(/\[\]/g, "Array")
+    .replace(/[^a-zA-Z0-9.\-_]/g, "_");
 }

@@ -32,9 +32,6 @@ const GENERIC_COMPONENT_NAME =
 const KNOWN_INVALID: Record<string, string> = {
   "fixture:next/app-router/drizzle-zod-flow@3.0": REQUIRED_EMPTY_30,
   "fixture:next/app-router/drizzle-zod-flow-at-scale@3.0": REQUIRED_EMPTY_30,
-  "fixture:next/app-router/mixed-schemas@3.0": GENERIC_COMPONENT_NAME,
-  "fixture:next/app-router/mixed-schemas@3.1": GENERIC_COMPONENT_NAME,
-  "fixture:next/app-router/mixed-schemas@3.2": GENERIC_COMPONENT_NAME,
   // One route per known bug; spec-validity-repros.test.ts checks each route on its own.
   "fixture:next/app-router/spec-validity-repros@3.0": "see spec-validity-repros.test.ts",
   "fixture:next/app-router/spec-validity-repros@3.1": "see spec-validity-repros.test.ts",
