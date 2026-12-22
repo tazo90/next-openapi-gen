@@ -6744,7 +6744,12 @@
               }
             }
           }
-        }
+        },
+        "x-required-permissions": "reports:read",
+        "x-oauth-scopes": [
+          "reports.read",
+          "admin"
+        ]
       },
       "post": {
         "operationId": "tsCreateAdminReport",
@@ -6803,6 +6808,11 @@
           "500": {
             "$ref": "#/components/responses/500"
           }
+        },
+        "x-required-permissions": "reports:write",
+        "x-audit": {
+          "event": "admin.report.created",
+          "retainDays": 365
         }
       }
     },
