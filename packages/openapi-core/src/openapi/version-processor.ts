@@ -869,6 +869,11 @@ function downgradeSchemaForOpenApi30(schema: OpenApiSchema, mediaTypeName?: stri
         : prefixItems[0];
     delete nextSchema.prefixItems;
   }
+  // `items: false` closes a tuple; OpenAPI 3.0 needs a schema there, and
+  // `maxItems` already says no further items are allowed.
+  if ((nextSchema.items as unknown) === false) {
+    delete nextSchema.items;
+  }
 
   // OpenAPI 3.0 does not support several JSON Schema 2020-12 keywords natively.
   // Registered OAI extensions keep the data; unregistered keywords are dropped.
