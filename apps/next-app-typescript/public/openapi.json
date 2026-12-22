@@ -1518,8 +1518,7 @@
               "financial",
               "usage",
               "audit"
-            ],
-            "nullable": false
+            ]
           },
           "format": {
             "type": "string",
@@ -1527,13 +1526,11 @@
               "csv",
               "json",
               "parquet"
-            ],
-            "nullable": false
+            ]
           },
           "notify": {
             "type": "string",
             "description": "-override { \"format\": \"email\", \"maxLength\": 320 }",
-            "nullable": false,
             "format": "email",
             "maxLength": 320
           }
@@ -1548,8 +1545,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -1572,8 +1568,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -1596,8 +1591,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -1620,8 +1614,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -1645,8 +1638,7 @@
         "properties": {
           "content": {
             "type": "string",
-            "description": "Comment content",
-            "nullable": false
+            "description": "Comment content"
           },
           "attachmentIds": {
             "type": [
@@ -1684,8 +1676,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -1901,8 +1892,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -1925,8 +1915,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -1949,8 +1938,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -1973,8 +1961,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -2001,8 +1988,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -2025,8 +2011,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -2049,8 +2034,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -2073,8 +2057,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -2097,8 +2080,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -2121,8 +2103,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -2191,8 +2172,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -2238,8 +2218,7 @@
             "required": [
               "name",
               "price"
-            ],
-            "nullable": false
+            ]
           },
           "options": {
             "type": [
@@ -2279,8 +2258,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -2303,8 +2281,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -2327,18 +2304,15 @@
         "type": "object",
         "properties": {
           "title": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "from": {
             "type": "string",
-            "description": "start date (ISO 8601)",
-            "nullable": false
+            "description": "start date (ISO 8601)"
           },
           "to": {
             "type": "string",
-            "description": "end date (ISO 8601)",
-            "nullable": false
+            "description": "end date (ISO 8601)"
           }
         },
         "required": [
@@ -2351,8 +2325,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -2375,8 +2348,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -2399,8 +2371,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -2423,8 +2394,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -2447,8 +2417,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -2471,8 +2440,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -2495,8 +2463,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           },
           "description": {
             "type": [
@@ -2888,23 +2855,19 @@
             "type": "string",
             "enum": [
               "email"
-            ],
-            "nullable": false
+            ]
           },
           "to": {
             "type": "string",
-            "description": "Recipient email address",
-            "nullable": false
+            "description": "Recipient email address"
           },
           "subject": {
             "type": "string",
-            "description": "Email subject",
-            "nullable": false
+            "description": "Email subject"
           },
           "body": {
             "type": "string",
-            "description": "Email body content",
-            "nullable": false
+            "description": "Email body content"
           }
         },
         "required": [
@@ -3349,13 +3312,11 @@
         "properties": {
           "email": {
             "type": "string",
-            "description": "user email",
-            "nullable": false
+            "description": "user email"
           },
           "password": {
             "type": "string",
-            "description": "user password",
-            "nullable": false
+            "description": "user password"
           }
         },
         "required": [
@@ -3555,23 +3516,19 @@
                 "type": "string",
                 "enum": [
                   "email"
-                ],
-                "nullable": false
+                ]
               },
               "to": {
                 "type": "string",
-                "description": "Recipient email address",
-                "nullable": false
+                "description": "Recipient email address"
               },
               "subject": {
                 "type": "string",
-                "description": "Email subject",
-                "nullable": false
+                "description": "Email subject"
               },
               "body": {
                 "type": "string",
-                "description": "Email body content",
-                "nullable": false
+                "description": "Email body content"
               }
             },
             "required": [
@@ -3588,18 +3545,15 @@
                 "type": "string",
                 "enum": [
                   "sms"
-                ],
-                "nullable": false
+                ]
               },
               "phoneNumber": {
                 "type": "string",
-                "description": "Phone number with country code (e.g., +1234567890)",
-                "nullable": false
+                "description": "Phone number with country code (e.g., +1234567890)"
               },
               "message": {
                 "type": "string",
-                "description": "SMS message (max 160 characters)",
-                "nullable": false
+                "description": "SMS message (max 160 characters)"
               }
             },
             "required": [
@@ -3615,23 +3569,19 @@
                 "type": "string",
                 "enum": [
                   "push"
-                ],
-                "nullable": false
+                ]
               },
               "deviceId": {
                 "type": "string",
-                "description": "Device identifier for push notification",
-                "nullable": false
+                "description": "Device identifier for push notification"
               },
               "title": {
                 "type": "string",
-                "description": "Notification title",
-                "nullable": false
+                "description": "Notification title"
               },
               "body": {
                 "type": "string",
-                "description": "Notification body",
-                "nullable": false
+                "description": "Notification body"
               }
             },
             "required": [
@@ -4458,23 +4408,19 @@
             "type": "string",
             "enum": [
               "push"
-            ],
-            "nullable": false
+            ]
           },
           "deviceId": {
             "type": "string",
-            "description": "Device identifier for push notification",
-            "nullable": false
+            "description": "Device identifier for push notification"
           },
           "title": {
             "type": "string",
-            "description": "Notification title",
-            "nullable": false
+            "description": "Notification title"
           },
           "body": {
             "type": "string",
-            "description": "Notification body",
-            "nullable": false
+            "description": "Notification body"
           }
         },
         "required": [
@@ -5015,18 +4961,15 @@
             "type": "string",
             "enum": [
               "sms"
-            ],
-            "nullable": false
+            ]
           },
           "phoneNumber": {
             "type": "string",
-            "description": "Phone number with country code (e.g., +1234567890)",
-            "nullable": false
+            "description": "Phone number with country code (e.g., +1234567890)"
           },
           "message": {
             "type": "string",
-            "description": "SMS message (max 160 characters)",
-            "nullable": false
+            "description": "SMS message (max 160 characters)"
           }
         },
         "required": [
@@ -6173,8 +6116,7 @@
         "type": "object",
         "properties": {
           "inStock": {
-            "type": "boolean",
-            "nullable": false
+            "type": "boolean"
           }
         },
         "required": [
@@ -6321,8 +6263,7 @@
           "file": {
             "type": "string",
             "contentMediaType": "application/octet-stream",
-            "description": "Image file (PNG/JPG, max 5MB)",
-            "nullable": false
+            "description": "Image file (PNG/JPG, max 5MB)"
           },
           "description": {
             "type": [
@@ -6332,8 +6273,7 @@
             "description": "Image file (PNG/JPG, max 5MB)"
           },
           "category": {
-            "type": "string",
-            "nullable": false
+            "type": "string"
           }
         },
         "required": [
