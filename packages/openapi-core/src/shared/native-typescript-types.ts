@@ -55,6 +55,7 @@ export type NativeNode = {
   declarationList?: { declarations: readonly NativeNode[] };
   declarations?: readonly NativeNode[];
   elements?: readonly NativeNode[];
+  exportClause?: NativeNode;
   expression?: NativeNode;
   fileName?: string;
   forEachChild<T>(visitor: (node: NativeNode) => T | undefined): T | undefined;
@@ -63,6 +64,7 @@ export type NativeNode = {
   initializer?: NativeNode;
   kind: number;
   modifierFlags?: number;
+  moduleSpecifier?: NativeNode;
   name?: NativeNode;
   node?: NativeNode;
   operand?: NativeNode;
@@ -70,6 +72,7 @@ export type NativeNode = {
   parent?: NativeNode;
   pos: number;
   properties?: readonly NativeNode[];
+  propertyName?: NativeNode;
   statements?: readonly NativeNode[];
   text?: string;
   valueDeclaration?: NativeNode;

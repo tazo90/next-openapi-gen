@@ -241,6 +241,65 @@ export async function POST() {}
         .toSorted(),
     ).toEqual(["DELETE", "PUT"]);
   });
+
+  it("documents re-exported, aliased, and destructured handler exports", () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "nxog-generic-source-exports-"));
+    tempDirs.push(tempDir);
+
+    const filePath = path.join(tempDir, "items.ts");
+    fs.writeFileSync(
+      filePath,
+      `/** Load items */
+async function load() {
+  return Response.json([]);
+}
+
+/** Item handlers from a factory */
+export const { POST, DELETE } = createHandlers();
+
+export { load as loader };
+export { action } from "./shared-actions";
+`,
+    );
+
+    const source = new GenericRouteSource(
+      {
+        apiDir: tempDir,
+        routerType: "app",
+        schemaDir: tempDir,
+        docsUrl: "api-docs",
+        ui: "scalar",
+        outputFile: "openapi.json",
+        outputDir: "./public",
+        includeOpenApiRoutes: false,
+        ignoreRoutes: [],
+        schemaType: "typescript",
+        schemaBackends: ["typescript"],
+        schemaFiles: [],
+        framework: { kind: FrameworkKind.ReactRouter },
+        next: {},
+        diagnostics: { enabled: true },
+        openapiVersion: "3.1",
+        debug: false,
+      },
+      { expandActionMethods: true },
+    );
+
+    expect(source.precheckFile(filePath)).toBe(true);
+    const routes = source.processFile(filePath);
+    expect(
+      routes.map((route) => [
+        route.method,
+        route.dataTypes.summary,
+        route.dataTypes.diagnostics?.map((diagnostic) => diagnostic.metadata?.reason),
+      ]),
+    ).toEqual([
+      ["POST", "Item handlers from a factory", ["destructured"]],
+      ["DELETE", "Item handlers from a factory", ["destructured"]],
+      ["GET", "Load items", undefined],
+      ["POST", "", ["re-export"]],
+    ]);
+  });
 });
 
 function createGenericConfig(apiDir: string) {

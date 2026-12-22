@@ -9,7 +9,7 @@ export function createExpressFrameworkSource(
   return new CallExpressionRouteSource(
     config,
     {
-      methodCallees: ["get", "post", "put", "patch", "delete"],
+      methodCallees: ["get", "post", "put", "patch", "delete", "all", "options", "head"],
       routeCallee: "route",
       useCallee: "use",
     },
