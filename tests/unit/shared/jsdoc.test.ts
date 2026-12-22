@@ -5,6 +5,7 @@ import traverseModule from "@babel/traverse";
 import { describe, expect, it } from "vitest";
 
 import {
+  extractDescriptionFromComments,
   cleanComment,
   extractInternalFlagFromComments,
   extractSchemaIdFromComments,
@@ -201,6 +202,32 @@ describe("jsdoc", () => {
     expect(required.bodyType).toBe("Required");
     expect(required.requestBodyRequired).toBe(true);
     expect(parseJSDocBlock("@openapi\n@body Optional optional").bodyType).toBe("Optional");
+  });
+
+  it("reads @x-<name> tags as operation vendor extensions", () => {
+    const data = parseJSDocBlock(`*
+ * Create report
+ * @x-required-permissions reports:write
+ * @x-required-permissions reports:admin
+ * @x-oauth-scopes reports.read, reports.write
+ * @x-rate-limit 100
+ * @x-audit {"event":"report.created","retain":true}
+ * @x-audit {"level":"info"}
+ * @x-owner billing-team@example.com
+ * @x-internal
+ * @openapi
+ `);
+
+    expect(data.extensions).toEqual({
+      "x-required-permissions": ["reports:write", "reports:admin"],
+      "x-oauth-scopes": ["reports.read", "reports.write"],
+      "x-rate-limit": 100,
+      "x-audit": { event: "report.created", retain: true, level: "info" },
+      "x-owner": "billing-team@example.com",
+      "x-internal": true,
+    });
+    expect(data.summary).toBe("Create report");
+    expect(parseJSDocBlock("@openapi\n@summary Plain").extensions).toBeUndefined();
   });
 
   it("returns empty metadata when no JSDoc is attached", () => {
@@ -886,5 +913,32 @@ describe("extractInternalFlagFromComments leftover", () => {
         { type: "CommentBlock", value: "* @id MySchema\n * @internal " },
       ]),
     ).toBe(true);
+  });
+});
+
+describe("extractDescriptionFromComments", () => {
+  it("returns the prose of the last JSDoc block before its first tag", () => {
+    expect(
+      extractDescriptionFromComments([
+        { type: "CommentBlock", value: "* Earlier block. " },
+        {
+          type: "CommentBlock",
+          value: "*\n * First line.\n *\n * Second paragraph.\n * @deprecated\n * after ",
+        },
+      ]),
+    ).toBe("First line.\n\nSecond paragraph.");
+  });
+
+  it("ignores line comments, plain block comments and tag-only blocks", () => {
+    expect(extractDescriptionFromComments(undefined)).toBeUndefined();
+    expect(
+      extractDescriptionFromComments([{ type: "CommentLine", value: " note" }]),
+    ).toBeUndefined();
+    expect(
+      extractDescriptionFromComments([{ type: "CommentBlock", value: " plain " }]),
+    ).toBeUndefined();
+    expect(
+      extractDescriptionFromComments([{ type: "CommentBlock", value: "* @internal " }]),
+    ).toBeUndefined();
   });
 });

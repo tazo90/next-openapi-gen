@@ -81,6 +81,7 @@ export class OperationProcessor {
       deprecated,
       deprecationReason,
       responseDescription,
+      extensions,
       openapiOverride,
     } = dataTypes;
     let paramsType = resolveAnnotationTypeName(
@@ -327,6 +328,10 @@ export class OperationProcessor {
 
     this.applyResponseHeaders(definition, responseHeaders);
     this.applyResponseLinks(definition, responseLinks);
+
+    if (extensions) {
+      Object.assign(definition, structuredClone(extensions));
+    }
 
     if (openapiOverride) {
       deepMerge(definition, structuredClone(openapiOverride) as Record<string, unknown>);

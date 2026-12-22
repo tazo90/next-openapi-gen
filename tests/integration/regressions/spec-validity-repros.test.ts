@@ -31,10 +31,7 @@ const KNOWN_INVALID: Record<string, Partial<Record<FixtureOpenApiVersion, string
   ),
   "/generic": {},
   "/handler-only": {},
-  "/null-union": {
-    "3.0":
-      'OpenAPI 3.0 output keeps `type: "null"` for `z.union([a, b, z.null()])` and `z.null()` (summary 1.13)',
-  },
+  "/null-union": {},
   "/param-examples": {},
   "/querystring": {
     "3.2": "`@querystring` is emitted next to `in: query` parameters, which OpenAPI 3.2 forbids",

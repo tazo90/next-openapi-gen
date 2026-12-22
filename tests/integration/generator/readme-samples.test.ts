@@ -188,6 +188,14 @@ describe.sequential("README-backed generator samples", { timeout: 15_000 }, () =
         { BearerAuth: [] },
         { PartnerToken: [] },
       ]);
+      expect(spec.paths?.["/admin/reports"]?.get).toMatchObject({
+        "x-required-permissions": "reports:read",
+        "x-oauth-scopes": ["reports.read", "admin"],
+      });
+      expect(spec.paths?.["/admin/reports"]?.post).toMatchObject({
+        "x-required-permissions": "reports:write",
+        "x-audit": { event: "admin.report.created", retainDays: 365 },
+      });
       expect(spec.openapi).toBe("3.1.0");
       expect(spec.paths?.["/upload"]?.post?.requestBody).toMatchObject({
         content: {
