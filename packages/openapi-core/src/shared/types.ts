@@ -324,6 +324,11 @@ export type InferredResponseDefinition = {
   statusCode?: string | undefined;
   typeName?: string | undefined;
   schema?: OpenApiSchemaLike | undefined;
+  /**
+   * The checker's own schema for `typeName`, used inline when no schema source
+   * (`schemaDir`, Zod, custom files) can resolve that name.
+   */
+  fallbackSchema?: OpenApiSchemaLike | undefined;
   description?: string | undefined;
   contentType?: string | undefined;
   itemTypeName?: string | undefined;
@@ -386,6 +391,8 @@ export type DataTypes = {
   headerExamples?: OpenApiExampleMap | undefined;
   cookieExamples?: OpenApiExampleMap | undefined;
   inferredPathParamsType?: string | undefined;
+  /** The handler types its route context (for example `RouteContext<"/api/x/[id]">`). */
+  hasTypedPathParams?: boolean | undefined;
   inferredQueryParamsType?: string | undefined;
   inferredBodyType?: string | undefined;
   inferredResponses?: InferredResponseDefinition[] | undefined;
