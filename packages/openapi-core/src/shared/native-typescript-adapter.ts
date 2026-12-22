@@ -465,21 +465,40 @@ class NativeTypeScriptAdapter implements TypeScriptCompilerAdapter {
 
   private getExportNodeMap(sourceFile: NativeNode): Map<string, NativeNode> {
     const exportNodes = new Map<string, NativeNode>();
+    const localNodes = new Map<string, NativeNode>();
     for (const statement of sourceFile.statements ?? []) {
-      if (
-        this.is("FunctionDeclaration", statement) &&
-        statement.name?.text &&
-        this.hasExportModifier(statement)
-      ) {
-        exportNodes.set(statement.name.text, statement);
+      if (this.is("FunctionDeclaration", statement) && statement.name?.text) {
+        localNodes.set(statement.name.text, statement);
+        if (this.hasExportModifier(statement)) {
+          exportNodes.set(statement.name.text, statement);
+        }
         continue;
       }
 
-      if (this.is("VariableStatement", statement) && this.hasExportModifier(statement)) {
+      if (this.is("VariableStatement", statement)) {
+        const isExported = this.hasExportModifier(statement);
         for (const declaration of statement.declarationList?.declarations ?? []) {
           if (declaration.name && this.is("Identifier", declaration.name)) {
-            exportNodes.set(declaration.name.text ?? "", declaration);
+            localNodes.set(declaration.name.text ?? "", declaration);
+            if (isExported) {
+              exportNodes.set(declaration.name.text ?? "", declaration);
+            }
           }
+        }
+      }
+    }
+
+    // `export { handler as GET }` points at a local declaration.
+    for (const statement of sourceFile.statements ?? []) {
+      if (!this.is("ExportDeclaration", statement) || statement.moduleSpecifier) {
+        continue;
+      }
+
+      for (const element of statement.exportClause?.elements ?? []) {
+        const exportedName = element.name?.text;
+        const localNode = localNodes.get(element.propertyName?.text ?? exportedName ?? "");
+        if (exportedName && localNode) {
+          exportNodes.set(exportedName, localNode);
         }
       }
     }
