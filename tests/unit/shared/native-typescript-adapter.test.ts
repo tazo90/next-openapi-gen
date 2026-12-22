@@ -1177,7 +1177,7 @@ describe("NativeTypeScriptAdapter", () => {
       });
     });
 
-    it("maps number and boolean literal unions to typed enums", () => {
+    it("maps number literal unions to enums and true | false to boolean", () => {
       const numberTemp = setupTempProject();
       const numberAdapter = adapterForType(numberTemp, () =>
         makeType({
@@ -1217,9 +1217,9 @@ describe("NativeTypeScriptAdapter", () => {
           ],
         }),
       );
-      expect(booleanAdapter.resolveTypeByName("Target", booleanTemp.routeFile)).toMatchObject({
+      // `true | false` is how the checker spells `boolean`.
+      expect(booleanAdapter.resolveTypeByName("Target", booleanTemp.routeFile)).toEqual({
         type: "boolean",
-        enum: [true, false],
       });
     });
 
@@ -1283,7 +1283,7 @@ describe("NativeTypeScriptAdapter", () => {
       });
     });
 
-    it("falls back to oneOf for non-literal unions", () => {
+    it("falls back to anyOf for non-literal unions", () => {
       const temp = setupTempProject();
       const adapter = adapterForType(temp, () =>
         makeType({
@@ -1298,7 +1298,7 @@ describe("NativeTypeScriptAdapter", () => {
       );
 
       expect(adapter.resolveTypeByName("Target", temp.routeFile)).toMatchObject({
-        oneOf: [{ type: "string" }, { type: "number" }],
+        anyOf: [{ type: "string" }, { type: "number" }],
       });
     });
 

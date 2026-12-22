@@ -767,7 +767,8 @@
           "slug",
           "content",
           "authorId"
-        ]
+        ],
+        "description": "Schema for creating a new post\nGenerated from Drizzle table definition with additional validation"
       },
       "PostIdParams": {
         "type": "object",
@@ -780,7 +781,8 @@
         },
         "required": [
           "id"
-        ]
+        ],
+        "description": "Path parameters for post endpoints"
       },
       "PostResponseSchema": {
         "type": "object",
@@ -842,7 +844,8 @@
           "authorId",
           "createdAt",
           "updatedAt"
-        ]
+        ],
+        "description": "Schema for post response\nRepresents a complete post object returned by the API"
       },
       "PostsQueryParams": {
         "type": "object",
@@ -870,7 +873,8 @@
             "pattern": "^\\d+$",
             "description": "Filter by author ID"
           }
-        }
+        },
+        "description": "Query parameters for listing posts"
       },
       "UpdateAuthorSchema": {
         "type": "object",
@@ -928,7 +932,8 @@
             "description": "Publication status"
           }
         },
-        "required": []
+        "required": [],
+        "description": "Schema for updating an existing post\nAll fields are optional except id"
       }
     },
     "responses": {

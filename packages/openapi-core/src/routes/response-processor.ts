@@ -239,16 +239,41 @@ export class ResponseProcessor {
     };
   }
 
+  /**
+   * The checker names the type a handler returns even when it is declared outside every
+   * schema source (`schemaDir`, Zod, custom files). A `$ref` to that name would point at
+   * an empty component, so use the checker's own schema inline instead.
+   */
+  private inlineUnresolvableResponseType(
+    response: InferredResponseDefinition,
+  ): InferredResponseDefinition {
+    if (!response.typeName || !response.fallbackSchema) {
+      return response;
+    }
+
+    let baseTypeName = response.typeName;
+    while (baseTypeName.endsWith("[]")) {
+      baseTypeName = baseTypeName.slice(0, -2);
+    }
+    if (this.schemaProcessor.canResolveSchemaName(baseTypeName)) {
+      return response;
+    }
+
+    const { typeName: _typeName, fallbackSchema, ...rest } = response;
+    return { ...rest, schema: fallbackSchema };
+  }
+
   private isRedirectStatus(statusCode: string): boolean {
     const numericStatus = Number(statusCode);
     return numericStatus >= 300 && numericStatus < 400;
   }
 
   private createResponseMediaType(
-    response: InferredResponseDefinition,
+    inferredResponse: InferredResponseDefinition,
     dataTypes: DataTypes,
     contentType: string,
   ): OpenApiMediaType {
+    const response = this.inlineUnresolvableResponseType(inferredResponse);
     const typeName = response.typeName || dataTypes.responseType;
     const itemTypeName = response.itemTypeName || dataTypes.responseItemType;
     const mediaType: OpenApiMediaType = {};

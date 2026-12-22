@@ -224,6 +224,9 @@ describe("ZodRuntimeExporter", () => {
       ).toEqual({
         type: "array",
         prefixItems: [{ type: "string" }, { type: "number" }],
+        items: false,
+        minItems: 2,
+        maxItems: 2,
       });
     });
 
@@ -300,20 +303,10 @@ describe("ZodRuntimeExporter", () => {
           { contentType: "response" },
         ),
       ).toEqual({
-        allOf: [
-          {
-            type: "object",
-            additionalProperties: false,
-            properties: { a: { type: "string" } },
-            required: ["a"],
-          },
-          {
-            type: "object",
-            additionalProperties: false,
-            properties: { b: { type: "number" } },
-            required: ["b"],
-          },
-        ],
+        type: "object",
+        additionalProperties: false,
+        properties: { a: { type: "string" }, b: { type: "number" } },
+        required: ["a", "b"],
       });
     });
   });
@@ -716,6 +709,47 @@ describe("ZodRuntimeExporter", () => {
           contentType: "response",
         }),
       ).toEqual({ type: "string", pattern: "test" });
+    });
+
+    it("keeps both patterns of chained startsWith and endsWith", () => {
+      expect(
+        exporter.exportSchema(parseInitializer('z.string().startsWith("ab").endsWith("cd")'), {
+          contentType: "response",
+        }),
+      ).toEqual({ type: "string", allOf: [{ pattern: "^ab.*" }, { pattern: ".*cd$" }] });
+    });
+
+    it("splits nested multi-type unions into anyOf branches", () => {
+      expect(
+        exporter.exportSchema(
+          parseInitializer(
+            'z.object({ id: z.union([z.string(), z.number()]), note: z.string().nullable().describe("Note"), tags: z.array(z.string().nullish()) })',
+          ),
+          { contentType: "response" },
+        ),
+      ).toEqual({
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          id: { anyOf: [{ type: "string" }, { type: "number" }] },
+          note: { anyOf: [{ type: "string" }, { type: "null" }], description: "Note" },
+          tags: { type: "array", items: { anyOf: [{ type: "string" }, { type: "null" }] } },
+        },
+        required: ["id", "note", "tags"],
+      });
+    });
+
+    it("drops zod pseudo formats on nested string properties", () => {
+      expect(
+        exporter.exportSchema(parseInitializer('z.object({ code: z.string().includes("x") })'), {
+          contentType: "response",
+        }),
+      ).toEqual({
+        type: "object",
+        additionalProperties: false,
+        properties: { code: { type: "string", pattern: "x" } },
+        required: ["code"],
+      });
     });
 
     it("exports readonly", () => {
@@ -1235,6 +1269,8 @@ describe("ZodRuntimeExporter", () => {
       expect(exporter.exportSchema(tupleHole, { contentType: "response" })).toEqual({
         type: "array",
         prefixItems: [],
+        items: false,
+        maxItems: 0,
       });
       const objectMethod = t.callExpression(
         t.memberExpression(t.identifier("z"), t.identifier("object")),
@@ -1252,7 +1288,7 @@ describe("ZodRuntimeExporter", () => {
       ).toMatchObject({ type: "object" });
       expect(
         exporter.exportSchema(parseInitializer("z.enum({})"), { contentType: "response" }),
-      ).toEqual({ type: "string", enum: [] });
+      ).toEqual({ not: {} });
       expect(
         exporter.exportSchema(parseInitializer("z.union([])"), { contentType: "response" }),
       ).toBeNull();

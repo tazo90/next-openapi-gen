@@ -1,0 +1,17 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Hono Routing",
+    "version": "1.0.0",
+    "description": "Fixture for Hono call-expression route discovery"
+  },
+  "framework": {
+    "kind": "hono",
+    "modulePath": "./src/index.ts"
+  },
+  "apiDir": "./src",
+  "schemaDir": "./src",
+  "schemaType": "typescript",
+  "outputFile": "openapi.json",
+  "outputDir": "./public"
+}
