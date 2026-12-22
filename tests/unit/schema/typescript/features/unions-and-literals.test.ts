@@ -17,10 +17,10 @@ describe("TypeScript features › unions and literals", () => {
     });
   });
 
-  it("mixed primitive union emits oneOf", () => {
+  it("mixed primitive union emits anyOf", () => {
     const schema = resolve(`string | number`);
     expect(schema).toMatchObject({
-      oneOf: expect.arrayContaining([
+      anyOf: expect.arrayContaining([
         expect.objectContaining({ type: "string" }),
         expect.objectContaining({ type: "number" }),
       ]),

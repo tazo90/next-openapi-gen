@@ -476,6 +476,10 @@ describe("SchemaProcessor", () => {
       Handler: {
         node: t.arrowFunctionExpression([], t.blockStatement([])),
       },
+      // `T` is filtered because this declaration introduces it as a type parameter.
+      Box: {
+        node: parseTypeScriptFile("interface Box<T> { value: T }").program.body[0],
+      },
     };
 
     expect(processor.getDefinedSchemas()).toEqual({

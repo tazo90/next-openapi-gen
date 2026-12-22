@@ -271,7 +271,7 @@ describe.sequential("OpenApiGenerator integration flow", () => {
           type: "object",
         },
         CurrentUserResponse: {
-          oneOf: expect.any(Array),
+          anyOf: expect.any(Array),
         },
         PostResponse: {
           type: "object",
@@ -370,7 +370,7 @@ describe.sequential("OpenApiGenerator integration flow", () => {
         content: {
           "application/json": {
             schema: {
-              $ref: "#/components/schemas/PaginatedResponse<Order>",
+              $ref: "#/components/schemas/PaginatedResponse_Order_",
             },
           },
         },
