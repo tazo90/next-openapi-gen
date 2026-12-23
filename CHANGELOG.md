@@ -1,3 +1,23 @@
+# [1.13.0](https://github.com/tazo90/next-openapi-gen/compare/v1.12.0...v1.13.0) (2026-12-23)
+
+### ⚡ Performance Improvements
+
+* **zod:** skip type-wrapper stripping when nothing is wrapped ([#299](https://github.com/tazo90/next-openapi-gen/issues/299)) ([adf9a16](https://github.com/tazo90/next-openapi-gen/commit/adf9a16c5ca1077991f8fcfd35410f4031363e69))
+
+### ✨ Features
+
+* **jsdoc:** emit `@x-<name>` tags as operation vendor extensions ([#272](https://github.com/tazo90/next-openapi-gen/issues/272)) ([f4bb2b0](https://github.com/tazo90/next-openapi-gen/commit/f4bb2b05aafcfcfd124abd120c90f4b01c14d02e))
+* **zod:** use JSDoc comments on schemas and properties as description ([#275](https://github.com/tazo90/next-openapi-gen/issues/275)) ([54971f3](https://github.com/tazo90/next-openapi-gen/commit/54971f33cd1643488fb52e1951912c63b9fae063))
+
+### 🐛 Bug Fixes
+
+* **frameworks:** scope Hono/Express route scanning to app receivers and chain prefixes ([#268](https://github.com/tazo90/next-openapi-gen/issues/268)) ([c687806](https://github.com/tazo90/next-openapi-gen/commit/c6878060c6dbdad9f99de5d2e95e67ceebbf6bed))
+* **next:** discover App Router handlers behind re-exports, aliases and destructuring ([#271](https://github.com/tazo90/next-openapi-gen/issues/271)) ([f38ddc0](https://github.com/tazo90/next-openapi-gen/commit/f38ddc0e9fca0148070e621868b583f19c8b3043))
+* **openapi:** convert every schema keyword between OpenAPI 3.0 and 3.1 ([#267](https://github.com/tazo90/next-openapi-gen/issues/267)) ([16c1d11](https://github.com/tazo90/next-openapi-gen/commit/16c1d11a70ef033c3e0bdebe53a0561889030845))
+* **typescript:** convert checker-resolved types without object branches ([#269](https://github.com/tazo90/next-openapi-gen/issues/269)) ([4f2d43f](https://github.com/tazo90/next-openapi-gen/commit/4f2d43fc9148c42ed38281ea68b05290479ace8d))
+* **typescript:** keep keys, required, arrays and names in AST type conversion ([#280](https://github.com/tazo90/next-openapi-gen/issues/280)) ([71fb9c0](https://github.com/tazo90/next-openapi-gen/commit/71fb9c01794f85e15b811b88f74a961ed6ef99d9))
+* **zod:** support zod 4.5 and 4.6 JSON Schema output ([#290](https://github.com/tazo90/next-openapi-gen/issues/290)) ([2f79a21](https://github.com/tazo90/next-openapi-gen/commit/2f79a214b1a8df3d4f4af191d0230aa0d267e187))
+
 # [1.12.0](https://github.com/tazo90/next-openapi-gen/compare/v1.11.0...v1.12.0) (2026-12-21)
 
 ### ✅ Tests
