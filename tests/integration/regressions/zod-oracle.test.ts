@@ -41,8 +41,6 @@ const INTENDED: Record<string, string> = {
 // Generator bugs found by this oracle.
 const DEFAULT_REQUIRED_IN_INPUT =
   "request bodies mark `.default()` / `.catch()` fields required; Zod input makes them optional (summary 1.4)";
-const PARTIAL_FALLBACK =
-  "`Disc.options[0].partial()` silently falls back to `{ type: object }` (summary 1.5)";
 const KNOWN_MISMATCHES: Record<string, string> = {
   "OptionalFields (input)": DEFAULT_REQUIRED_IN_INPUT,
   "OptionalFields (output)":
@@ -55,20 +53,12 @@ const KNOWN_MISMATCHES: Record<string, string> = {
     "`.transform()` response output is documented as the input type (`string`); Zod says the output is unknown (summary 1.4)",
   "AnyUnknown.v":
     "`z.void()` is emitted as `type: null`; it means `undefined` and has no JSON Schema",
-  PartialOption: PARTIAL_FALLBACK,
-  "PartialOption.kind": PARTIAL_FALLBACK,
-  "PartialOption.x": PARTIAL_FALLBACK,
   "Tuple.tr": "`z.tuple([a], rest)` drops the rest element and closes the tuple (summary 1.9)",
   "Records.rk":
     "`z.record(z.enum([...]), v)` is exhaustive in Zod 4 (`required: [keys]`); the generator leaves the keys optional",
   "Formats.cuid": "z.cuid() uses Zod 3's cuid regex instead of Zod 4's",
   "Formats.b64":
     "z.base64() drops Zod's base64 `pattern` (Zod also adds a non-standard `format: base64`)",
-  "Bounds.gt": "`.gt()` / `.lt()` are unknown and the bounds are dropped (summary 1.9)",
-  "Bounds.gte": "`.gte()` / `.lte()` are unknown and the bounds are dropped (summary 1.9)",
-  "Bounds.neg": "negative `.default(-1)` is dropped (summary 1.9)",
-  "EnumOps.ex": "`.exclude()` on enums is unsupported (summary 1.9)",
-  "EnumOps.ext": "`.extract()` on enums is unsupported",
 };
 
 /**

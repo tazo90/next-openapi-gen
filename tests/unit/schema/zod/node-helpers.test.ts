@@ -61,6 +61,21 @@ describe("Zod node helpers", () => {
     return { type: "object" };
   };
 
+  it("keeps signed numeric literals and types mixed literal arrays by every value", () => {
+    const literal = (source: string) => processZodLiteral(getFirstInitializer(source));
+
+    expect(literal("z.literal(-1)")).toEqual({ type: "integer", enum: [-1] });
+    expect(literal("z.literal(+2)")).toEqual({ type: "integer", enum: [2] });
+    expect(literal("z.literal(-1.5)")).toEqual({ type: "number", enum: [-1.5] });
+    expect(literal("z.literal([-1, 1])")).toEqual({ type: "integer", enum: [-1, 1] });
+    expect(literal("z.literal([-0.5, 1])")).toEqual({ type: "number", enum: [-0.5, 1] });
+    // Mixed primitive types: no single `type` admits every value, so it is left out.
+    expect(literal('z.literal(["auto", 0])')).toEqual({ enum: ["auto", 0] });
+    expect(literal('z.literal(["auto", -1, null])')).toEqual({ enum: ["auto", -1, null] });
+    // `null` alongside one primitive type keeps that type, as before.
+    expect(literal('z.literal(["a", null])')).toEqual({ type: "string", enum: ["a", null] });
+  });
+
   it("handles literal, tuple, intersection, and union helpers", () => {
     expect(processZodLiteral(getFirstInitializer("z.literal()") as t.CallExpression)).toEqual({
       type: "string",

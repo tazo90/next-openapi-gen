@@ -108,6 +108,20 @@ describe("Zod features › modifiers", () => {
     });
   });
 
+  it(".default() keeps negative and computed numeric defaults", () => {
+    expect(convert("z.number().default(-1)", roots)).toEqual({ type: "number", default: -1 });
+    expect(convert("z.number().default(-0.5)", roots)).toEqual({ type: "number", default: -0.5 });
+    expect(convert("z.number().default(60 * 60)", roots)).toEqual({
+      type: "number",
+      default: 3600,
+    });
+    expect(convert("z.array(z.number()).default([-1, 2])", roots)).toEqual({
+      type: "array",
+      items: { type: "number" },
+      default: [-1, 2],
+    });
+  });
+
   it(".describe(text) sets the description", () => {
     expect(convert('z.string().describe("name")', roots)).toMatchObject({
       type: "string",

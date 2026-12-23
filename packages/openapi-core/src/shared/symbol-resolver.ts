@@ -336,6 +336,10 @@ export class SymbolResolver {
       return this.evaluateArithmetic(filePath, node, visited, depth);
     }
 
+    if (t.isMemberExpression(node)) {
+      return this.evaluateLength(filePath, node, visited, depth);
+    }
+
     if (t.isUnaryExpression(node) && (node.operator === "-" || node.operator === "+")) {
       const value = this.evaluateNode(filePath, node.argument, visited, depth + 1);
       if (typeof value !== "number") {
@@ -358,6 +362,32 @@ export class SymbolResolver {
     }
 
     return undefined;
+  }
+
+  /** `ITEMS.length` for a const array or string, e.g. `.max(ITEMS.length)`. */
+  private evaluateLength(
+    filePath: string | undefined,
+    node: t.MemberExpression,
+    visited: Set<string>,
+    depth: number,
+  ): number | undefined {
+    const isLength = node.computed
+      ? t.isStringLiteral(node.property) && node.property.value === "length"
+      : t.isIdentifier(node.property) && node.property.name === "length";
+    if (!isLength) return undefined;
+
+    if (filePath && t.isIdentifier(node.object)) {
+      const array = this.resolveConstArrayDeclaration(filePath, node.object.name, new Set());
+      if (array) {
+        const hasSpread = array.node.elements.some((element) => t.isSpreadElement(element));
+        if (!hasSpread) return array.node.elements.length;
+        const values = this.readArrayValues(array.node, array.filePath, new Set([array.node]));
+        return values ? values.length : undefined;
+      }
+    }
+
+    const value = this.evaluateNode(filePath, node.object, visited, depth + 1);
+    return typeof value === "string" ? value.length : undefined;
   }
 
   private evaluateArithmetic(
